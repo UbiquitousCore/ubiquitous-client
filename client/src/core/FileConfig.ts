@@ -127,7 +127,7 @@ export function adminPanelAllowed(
   online: boolean,
   isGameMaster: boolean,
 ): boolean {
-  return wanted && (!online || isGameMaster);
+  return online ? isGameMaster : wanted;
 }
 
 /**

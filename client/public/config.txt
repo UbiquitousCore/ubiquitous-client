@@ -7,6 +7,8 @@ debug=false
 # wireframe. Left unset, it shows under `npm run dev` and not in a
 # production build. admin=true or admin=false here decides either way;
 # ?admin=1 or ?admin=0 in the address decides for one session.
+# Against a server none of this applies: a GM account always gets it,
+# and no other account does.
 #admin=true
 
 #zone=471

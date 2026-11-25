@@ -1788,6 +1788,9 @@ export class Game {
         this.connection.disconnect();
         window.location.reload();
       },
+      unstuck: () => {
+        if (this.inGame) this.releaseSpirit();
+      },
     });
   }
 
@@ -3386,8 +3389,7 @@ export class Game {
 
   /**
    * The unstuck request: release spirit when dead, "send me to a graveyard"
-   * when alive. TODO: the alive half has no control, and `unstuck_refused`
-   * gets no reaction.
+   * when alive (the settings page's Unstuck row).
    */
   releaseSpirit(): void {
     this.connection.sendPlayerUnstuck();

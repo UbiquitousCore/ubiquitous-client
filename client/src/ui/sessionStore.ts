@@ -10,11 +10,14 @@ export interface SessionActions {
   backToCharacterList(): void;
   /** Leave the world and the account, back to the sign-in screen. */
   backToMainMenu(): void;
+  /** Ask the server to move the hero to the nearest graveyard. It refuses in combat or within a minute of the last time. */
+  unstuck(): void;
 }
 
 const NOTHING: SessionActions = {
   backToCharacterList: () => {},
   backToMainMenu: () => {},
+  unstuck: () => {},
 };
 
 let actions: SessionActions = NOTHING;
