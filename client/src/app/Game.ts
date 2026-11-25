@@ -919,7 +919,7 @@ export class Game {
     this.looting.installActions();
     installMailActions(this.connection);
     installSummonActions(this.connection);
-    setDeathActions({ reviveAtCemetery: () => this.releaseSpirit() });
+    setDeathActions({ reviveAtCemetery: () => this.goToGraveyard() });
     setChatSink((channel, text) => this.connection.sendChat(channel, text));
     // `targetId` is the local unit id the plus-menu was opened on, not a network id.
     setWhisperSink((targetId, text) => {
@@ -1789,7 +1789,7 @@ export class Game {
         window.location.reload();
       },
       unstuck: () => {
-        if (this.inGame) this.releaseSpirit();
+        if (this.inGame) this.goToGraveyard();
       },
     });
   }
@@ -3391,7 +3391,7 @@ export class Game {
    * The unstuck request: release spirit when dead, "send me to a graveyard"
    * when alive (the settings page's Unstuck row).
    */
-  releaseSpirit(): void {
+  goToGraveyard(): void {
     this.connection.sendPlayerUnstuck();
   }
 
