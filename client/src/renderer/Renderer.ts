@@ -114,6 +114,7 @@ import {
   VISIBILITY_RECHECK_DISTANCE,
 } from './drawBudget';
 import { disposeTile } from './tileCache';
+import { staleKeys } from './sceneDiff';
 import type { BuiltTile } from './tileCache';
 import {
   NAME_COLOURS,
@@ -969,13 +970,14 @@ export class Renderer {
 
   /** Bring the drawn ground in line with the world's, as a diff: re-meshing would stall every tile. */
   private syncTerrain(world: World): void {
-    const live = new Set<string>();
-    const missing: typeof world.terrain.tiles = [];
-    for (const tile of world.terrain.tiles) {
-      const key = `${tile.tile[0]},${tile.tile[1]}`;
-      live.add(key);
-      if (!this.builtTiles.has(key)) missing.push(tile);
+    const live = new Map<string, (typeof world.terrain.tiles)[number]>();
+    for (const tile of world.terrain.tiles) live.set(`${tile.tile[0]},${tile.tile[1]}`, tile);
+    for (const key of staleKeys(this.builtTiles, live, built => built.source)) {
+      this.terrainDisposalQueue.push(this.builtTiles.get(key)!);
+      this.builtTiles.delete(key);
     }
+    const missing: typeof world.terrain.tiles = [];
+    for (const [key, tile] of live) if (!this.builtTiles.has(key)) missing.push(tile);
 
     const buildBudget =
       this.pendingTextures >= ATTACH_THROTTLE_TEXTURES
@@ -999,6 +1001,7 @@ export class Renderer {
     for (let i = 0; i < Math.min(buildBudget, missing.length); i++) {
       const tile = missing[i]!;
       const built: BuiltTile = {
+        source: tile,
         objects: [],
         geometries: [],
         materials: [],
@@ -1022,12 +1025,6 @@ export class Renderer {
         built.water.push(water.material);
       }
       this.builtTiles.set(`${tile.tile[0]},${tile.tile[1]}`, built);
-    }
-
-    for (const [key, built] of this.builtTiles) {
-      if (live.has(key)) continue;
-      this.builtTiles.delete(key);
-      this.terrainDisposalQueue.push(built);
     }
   }
 
@@ -1179,7 +1176,7 @@ export class Renderer {
     const someGone = world.membership !== this.evictedMembership;
     for (const view of this.views.values()) {
       const entity = view.entity;
-      if (someGone && !world.entities.has(entity.id)) continue;
+      if (someGone && world.entities.get(entity.id) !== entity) continue;
       if (view.version !== entity.version) {
         this.visibilityDirty = true;
         applyTransform(view.object, entity);
@@ -1218,11 +1215,9 @@ export class Renderer {
     // Nothing can need evicting until something leaves the world.
     if (world.membership !== this.evictedMembership) {
       this.evictedMembership = world.membership;
-      for (const id of this.views.keys()) {
-        if (!world.entities.has(id)) {
-          this.visibilityDirty = true;
-          this.detach(id);
-        }
+      for (const id of staleKeys(this.views, world.entities, view => view.entity)) {
+        this.visibilityDirty = true;
+        this.detach(id);
       }
     }
 
