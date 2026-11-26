@@ -178,8 +178,9 @@ export function recolourNameLabel(sprite: THREE.Sprite, colour: string): void {
 const NAME_PLATE_CLEARANCE = 0.5;
 
 /**
- * Label height: the model's `Dummy_Name` Y, else its measured height, else 1.8.
- * Never below the measured top: wolves carry the anchor at the back.
+ * Label height in the body's own units, `bodyHeight` too, since the label is
+ * drawn scaled with the body: the model's `Dummy_Name` Y, else its measured
+ * height, else 1.8. Never below the measured top: wolves carry the anchor at the back.
  */
 export function namePlateHeight(object: THREE.Object3D, bodyHeight: number): number {
   const clear = bodyHeight > 0 ? bodyHeight + NAME_PLATE_CLEARANCE : 1.8;
@@ -187,7 +188,7 @@ export function namePlateHeight(object: THREE.Object3D, bodyHeight: number): num
   if (node) {
     const world = new THREE.Vector3();
     node.getWorldPosition(world);
-    const y = world.y - object.position.y;
+    const y = object.worldToLocal(world).y;
     if (Number.isFinite(y) && y > 0) return Math.max(y, clear);
   }
   return clear;

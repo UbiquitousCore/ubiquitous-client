@@ -1553,7 +1553,10 @@ export class Renderer {
     }
     this.clearTargetLabel();
 
-    const height = view.bodyBounds ? view.bodyBounds.size.y : 0;
+    // Measured in the world; the plate wants the body's own units, as it is drawn scaled with it.
+    const height = view.bodyBounds
+      ? view.bodyBounds.size.y / Math.max(Math.abs(view.object.scale.y), 1e-4)
+      : 0;
     const sprite = unitNameLabel(name, subName, colour, namePlateHeight(view.object, height));
     this.entityGroup.add(sprite);
     sprite.matrixAutoUpdate = false;
