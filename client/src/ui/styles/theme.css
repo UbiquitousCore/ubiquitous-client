@@ -198,6 +198,17 @@
   --color-card-note: #ffff00;
   --color-card-worn: #00ffff;
 
+  /* ---------------------------------------------------------------------
+   * A creature's level on the target frame, by how far it stands from the
+   * player's: grey far below, green below, yellow about even, orange above,
+   * red far above. Names for colours the palette already holds.
+   * ------------------------------------------------------------------ */
+  --color-level-trivial: var(--color-quality-poor);
+  --color-level-easy: var(--color-quality-fine);
+  --color-level-even: var(--color-status-warning);
+  --color-level-hard: var(--color-quality-artifact);
+  --color-level-deadly: var(--color-status-error);
+
   /* The open tab's own words. The tab under them turns to parchment when
      it is the one showing, and the words turn with it — left as they are
      they stay the pale colour drawn for the dark face, on a light one. */

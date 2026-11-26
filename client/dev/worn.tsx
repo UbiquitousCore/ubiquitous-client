@@ -65,7 +65,15 @@ import { seedMapBench } from './mapBench';
 import { seedSpellBar } from './spellBarBench';
 import { ArtStorageWindow } from '../src/ui/components/ArtStorageWindow';
 import { ArtTradeWindow } from '../src/ui/components/ArtTradeWindow';
-import { heroClass, money, player, setMapState, setPlayer } from '../src/ui/hudStore';
+import {
+  heroClass,
+  money,
+  player,
+  setMapState,
+  setPlayer,
+  setTarget,
+  setWorldUnits,
+} from '../src/ui/hudStore';
 import {
   setClassTrees,
   setSpellIcon,
@@ -756,6 +764,25 @@ function Bench(): preact.JSX.Element {
           dead: params.has('dead'),
           disposition: 'friendly',
         } as Parameters<typeof setPlayer>[0]);
+        // A creature on the target frame, `?target=<level>` and `&rank=` for
+        // the frame a rank wears, so the level's colour and the rank are on screen.
+        if (params.has('target')) {
+          setWorldUnits([
+            {
+              id: 'mark',
+              name: 'Dark Fog',
+              level: Number(params.get('target')) || 40,
+              health: 800,
+              maxHealth: 1000,
+              mana: 0,
+              maxMana: 0,
+              disposition: 'hostile',
+              kind: 'creature',
+              ...(params.get('rank') ? { rank: params.get('rank')! } : {}),
+            },
+          ]);
+          setTarget('mark');
+        }
         // A rung of the ladder that applies at the bag's own size, so
         // the offer to make it bigger is on screen to be looked at.
         // A tree of the shape the page draws: four rows of three, with

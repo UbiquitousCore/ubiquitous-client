@@ -793,6 +793,7 @@ export class NetworkBodies {
           networkDead: snapshot.dead,
           companion: snapshot.companion,
           networkNeverFightsBack: snapshot.neverFightsBack,
+          networkRank: snapshot.rank,
           networkInCombat: snapshot.inCombat,
           networkLootable: snapshot.lootable,
         };

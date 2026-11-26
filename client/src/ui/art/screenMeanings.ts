@@ -436,8 +436,9 @@ export const SCREEN_MEANINGS: Readonly<Record<string, ScreenMeaning>> = {
       combat: 'animCombatTarget',
     },
     values: { level: 'btnTarget/targetLv' },
-    // The switch the movie stands beside the ring, worn for a creature.
-    pieces: { switch: { part: 'btnChangetarget' } },
+    // The switch the movie stands beside the ring, worn for a creature; the
+    // gargoyle curled round it, worn for a creature ranked above ordinary.
+    pieces: { switch: { part: 'btnChangetarget' }, elite: { part: 'elitemask' } },
     // The ring lit round a picked portrait.
     hidden: ['btnTarget/selected'],
   },

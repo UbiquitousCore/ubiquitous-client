@@ -57,6 +57,8 @@ export interface EntitySnapshot {
   dead?: boolean;
   /** A creature that never fights back (a training dummy). */
   neverFightsBack?: boolean;
+  /** A creature ranked above ordinary: `rare`, `elite`, `boss` or `worldBoss`. */
+  rank?: string;
   /** What the body wears when first sent; `aura.applied` reports only changes. */
   auras?: HeldAura[];
   inCombat?: boolean;

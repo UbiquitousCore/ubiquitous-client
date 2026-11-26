@@ -14,6 +14,7 @@ interface HudEntity {
   networkClass?: number;
   networkDead?: boolean;
   networkInCombat?: boolean;
+  networkRank?: string;
 }
 
 /** HUD world-unit rows from entity records. */
@@ -46,6 +47,7 @@ export function hudUnitsFromEntities<T extends HudEntity>(args: {
       dead: entity.networkDead === true,
       inCombat: entity.networkInCombat === true,
       kind: entity.kind,
+      ...(entity.networkRank ? { rank: entity.networkRank } : {}),
     }));
 }
 

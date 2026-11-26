@@ -2363,6 +2363,7 @@ export class WebSocketConnection implements GameConnection {
       ...(payload.offersQuests === true ? { offersQuests: true } : {}),
       ...(typeof payload.faction === 'number' ? { faction: payload.faction } : {}),
       ...(payload.neverFightsBack === true ? { neverFightsBack: true } : {}),
+      ...(typeof payload.rank === 'string' ? { rank: payload.rank } : {}),
       ...(Array.isArray(payload.auras) && payload.auras.length > 0
         ? { auras: this.heldAuras(payload.auras, type) }
         : {}),
