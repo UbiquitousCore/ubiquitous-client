@@ -140,7 +140,7 @@ export const SCREEN_MEANINGS: Readonly<Record<string, ScreenMeaning>> = {
     },
     values: { account: 'inputAccount', password: 'inputPassword' },
     // The "i" is the build's information button, which is what opens the
-    // about page. Remembering keeps the account name, never the password.
+    // about page. Remembering keeps the account name and password.
     actions: { btnLogin: 'signIn', btnInformation: 'about', btnRemember: 'remember' },
     captions: {
       textAccount: '@302?~294fc75c3a18b018~7',
