@@ -1093,19 +1093,6 @@ describe('changing what a body is wearing', () => {
     expect(view.refreshAppearance).toHaveBeenCalledWith(entity);
   });
 
-  it('hands a body it does not own to the fallback, because that one is the player', async () => {
-    const w = world();
-    const unowned = vi.fn();
-    const bodies = new NetworkBodies(w, views(), lookups(), () => undefined, unowned);
-    bodies.open();
-
-    bodies.take({ kind: 'appearance', networkId: 7, equipment: [25] });
-    await Promise.resolve();
-
-    expect(unowned).toHaveBeenCalledWith(7, [25], undefined);
-    expect(w.entities.size).toBe(0);
-  });
-
   it('applies a change queued across a zone load once the body is back', async () => {
     const w = world();
     const unowned = vi.fn();
@@ -1121,7 +1108,7 @@ describe('changing what a body is wearing', () => {
         }),
       }),
       () => undefined,
-      unowned,
+      { isSelf: () => true, dress: unowned },
     );
 
     // The order a zone entry actually arrives in: the server re-describes
@@ -1142,7 +1129,10 @@ describe('changing what a body is wearing', () => {
   it('drops a replayed change for a body that the zone reset took away', async () => {
     const w = world();
     const unowned = vi.fn();
-    const bodies = new NetworkBodies(w, views(), lookups(), () => undefined, unowned);
+    const bodies = new NetworkBodies(w, views(), lookups(), () => undefined, {
+      isSelf: () => true,
+      dress: unowned,
+    });
     bodies.open();
     bodies.take({ kind: 'spawned', snapshot: snapshot({ entry: 0 }) });
     await Promise.resolve();
@@ -1581,5 +1571,29 @@ describe('telling when a creature comes to a stop', () => {
     for (let i = 0; i < 120; i++) w.updateNetwork(1 / 30);
     bodies.updateClips(1 / 60);
     expect(bodies.takeStopped()).toEqual([]);
+  });
+});
+
+describe('a change of gear for a body not built here', () => {
+  function heard(selfId: number) {
+    const dress = vi.fn();
+    const bodies = new NetworkBodies(world(), views(), lookups(), () => undefined, {
+      isSelf: networkId => networkId === selfId,
+      dress,
+    });
+    bodies.open();
+    return { bodies, dress };
+  }
+
+  it('leaves the hero as it is when it is someone else’s, as a bot re-dressing across the map', () => {
+    const { bodies, dress } = heard(7);
+    bodies.take({ kind: 'appearance', networkId: 42, equipment: [3001, 3002] });
+    expect(dress).not.toHaveBeenCalled();
+  });
+
+  it('dresses the hero when it is the hero’s own', () => {
+    const { bodies, dress } = heard(7);
+    bodies.take({ kind: 'appearance', networkId: 7, equipment: [3001, 3002] });
+    expect(dress).toHaveBeenCalledWith([3001, 3002], undefined);
   });
 });

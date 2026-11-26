@@ -722,7 +722,10 @@ export class Game {
       this.renderer,
       this.resources,
       id => this.wireIdFor(id),
-      (_networkId, equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      {
+        isSelf: networkId => this.whoIs.isSelf(networkId),
+        dress: (equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      },
     );
     this.pets = new PetFollowers(this.world, this.bodies, networkId => {
       if (this.whoIs.isSelf(networkId)) return this.world.player ?? undefined;
