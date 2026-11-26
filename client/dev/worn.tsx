@@ -897,6 +897,10 @@ function Bench(): preact.JSX.Element {
             progress: '8/8',
             rewardMoney: 4_560,
             rewards: [{ entry: SHELF[0]!.itemEntry, nameTextId: 0, quality: 2, count: 1 }],
+            rewardChoices: [
+              { entry: SHELF[1]!.itemEntry, nameTextId: 0, quality: 2, count: 1 },
+              { entry: SHELF[2]!.itemEntry, nameTextId: 0, quality: 2, count: 1 },
+            ],
           },
           {
             id: 2,
