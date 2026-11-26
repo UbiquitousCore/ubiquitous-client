@@ -19,6 +19,8 @@ const CORNER = { unplaced: true } as const;
 
 export interface ArtJumpButtonProps {
   onJump(): void;
+  /** Held down and let go: flying rises for as long as it is held. */
+  onHold?(held: boolean): void;
 }
 
 /** Null where there is no movie to wear, which means there is no button. */
@@ -27,7 +29,11 @@ export function ArtJumpButton(props: ArtJumpButtonProps): JSX.Element | null {
   return spec ? <Worn {...props} spec={spec} /> : null;
 }
 
-function Worn({ onJump, spec }: ArtJumpButtonProps & { spec: ScreenSpec }): JSX.Element | null {
+function Worn({
+  onJump,
+  onHold,
+  spec,
+}: ArtJumpButtonProps & { spec: ScreenSpec }): JSX.Element | null {
   const [pressed, setPressed] = useState(false);
   useEffect(() => {
     if (!pressed) return;
@@ -88,6 +94,10 @@ function Worn({ onJump, spec }: ArtJumpButtonProps & { spec: ScreenSpec }): JSX.
           setPressed(true);
           onJump();
         }}
+        onPointerDown={() => onHold?.(true)}
+        onPointerUp={() => onHold?.(false)}
+        onPointerCancel={() => onHold?.(false)}
+        onPointerLeave={() => onHold?.(false)}
         className="pointer-events-auto absolute inset-0 cursor-pointer rounded-full border-0 bg-transparent p-0 focus-visible:outline-none"
       />
     </div>

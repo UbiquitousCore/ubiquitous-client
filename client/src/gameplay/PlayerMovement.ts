@@ -93,6 +93,17 @@ const SWIM_UP_PITCH = 0.18;
 const SWIM_DIVE_PITCH = 0.5;
 const SWIM_MAX_PITCH = 1.25;
 
+/**
+ * How steeply going forward climbs (negative) or dives (positive), from -1 to
+ * 1, for a camera this far above level. Swimming and flying share it.
+ */
+export function pitchTilt(elevation: number): number {
+  if (elevation < SWIM_UP_PITCH) return -(SWIM_UP_PITCH - elevation) / SWIM_UP_PITCH;
+  if (elevation > SWIM_DIVE_PITCH)
+    return (elevation - SWIM_DIVE_PITCH) / (SWIM_MAX_PITCH - SWIM_DIVE_PITCH);
+  return 0;
+}
+
 export type MoveDirection = 'idle' | 'forward' | 'backward' | 'strafeLeft' | 'strafeRight';
 
 /** How the player gets about; `fly` is admin only, at the admin speed on every axis. */
@@ -197,7 +208,7 @@ export class PlayerMovement {
     this.speedShare = Math.max(0, share);
   }
 
-  /** Admin fly: no gravity, no ground, no walls. Space rises, shift descends. */
+  /** Admin fly: no gravity, no ground, no walls. Space or a held jump button rises, shift descends. */
   setFlying(on: boolean): void {
     this.flying = on;
     this.verticalSpeed = null;
@@ -342,11 +353,14 @@ export class PlayerMovement {
       this.slideDir = null;
       this.locomotion = 'fly';
       const flySpeed = this.speedFor('forward', 'fly');
-      const liftSpeed = this.flyLift(input) * flySpeed;
-      const rise = liftSpeed * dt;
       const flat = Math.hypot(dx, dz);
-      this.moving = flat > 0 || rise !== 0;
       this.direction = flat > 0 ? (autoRun ? 'forward' : directionFrom(input)) : 'idle';
+      // Flying forward goes where the camera points, as swimming does.
+      const pitched =
+        this.direction === 'forward' ? -pitchTilt(this.rig.elevation()) * SWIM_PITCH_RATE : 0;
+      const liftSpeed = Math.max(-1, Math.min(1, this.flyLift(input) + pitched)) * flySpeed;
+      const rise = liftSpeed * dt;
+      this.moving = flat > 0 || rise !== 0;
       const step = flat > 0 ? (flySpeed * dt) / flat : 0;
       this.velocity =
         flat > 0 ? [(dx / flat) * flySpeed, liftSpeed, (dz / flat) * flySpeed] : [0, liftSpeed, 0];
@@ -453,13 +467,7 @@ export class PlayerMovement {
 
       // Swimming forward pitches by the camera: how you dive and surface.
       if (this.locomotion === 'swim' && this.direction === 'forward') {
-        const p = this.rig.elevation();
-        const tilt =
-          p < SWIM_UP_PITCH
-            ? -(SWIM_UP_PITCH - p) / SWIM_UP_PITCH
-            : p > SWIM_DIVE_PITCH
-              ? (p - SWIM_DIVE_PITCH) / (SWIM_MAX_PITCH - SWIM_DIVE_PITCH)
-              : 0;
+        const tilt = pitchTilt(this.rig.elevation());
         this.diveDepth = Math.max(0, this.diveDepth + tilt * SWIM_PITCH_RATE * stride);
       }
 

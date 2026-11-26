@@ -173,7 +173,13 @@ import { WebSocketConnection } from '../net/WebSocketConnection';
 import { BootScreen, Hud } from '../ui/Hud';
 import { setCharacters, setOutfit, setStage, say } from '../ui/frontend/frontEndStore';
 import { SelectionScene } from '../renderer/SelectionScene';
-import { mountGameHud, setCastCallback, setHeadshotSource, setJumpCallback } from '../ui/GameHud';
+import {
+  mountGameHud,
+  setCastCallback,
+  setHeadshotSource,
+  setJumpCallback,
+  setJumpHoldCallback,
+} from '../ui/GameHud';
 import { setSessionActions } from '../ui/sessionStore';
 import { setBodyStageSource } from '../ui/components/BodyStage';
 import {
@@ -909,6 +915,7 @@ export class Game {
         ? () => this.dismount()
         : null;
     setJumpCallback(() => this.input.requestJump());
+    setJumpHoldCallback(held => this.input.holdJump(held));
     // Saved locally first, then sent; offline the change lasts as long as the tab.
     setActionSlotSink(record => this.connection.sendActionSlot(record));
     // `ui/` never reaches the connection itself; it asks through these.
