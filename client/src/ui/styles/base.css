@@ -31,8 +31,10 @@
     /* Pin the drawing surface to the viewport. Using 100% here lets the canvas
        fall back to its intrinsic 300x150 layout when an ancestor's height is
        unresolved, which makes the document scroll instead of the game filling
-       the screen. */
-    @apply fixed inset-0 z-world block h-screen max-h-screen w-screen max-w-full;
+       the screen. The dynamic viewport units, not 100vh: the renderer draws at
+       innerWidth x innerHeight, and on a phone whose toolbars come and go 100vh
+       is taller than that, which stretched the picture down past the HUD. */
+    @apply fixed inset-0 z-world block h-dvh max-h-dvh w-dvw max-w-full;
     /* The game owns every gesture on the canvas. Without this the browser
        claims a drag as a scroll or a pinch-zoom and cancels the pointer
        mid-stroke, which on a phone cancelled the tap that selects a target. */
