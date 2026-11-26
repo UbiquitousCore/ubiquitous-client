@@ -1161,6 +1161,10 @@ export class WebSocketConnection implements GameConnection {
     this.send(OUTBOUND.adminGiveGold, { gold });
   }
 
+  sendAdminSetGold(gold: number): void {
+    this.send(OUTBOUND.adminSetGold, { gold });
+  }
+
   sendAdminSetLevel(level: number): void {
     this.send(OUTBOUND.adminSetLevel, { level });
   }

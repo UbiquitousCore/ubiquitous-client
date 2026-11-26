@@ -1158,6 +1158,7 @@ export class Game {
       searchItems: async query => searchItems(await this.itemCatalog(), query),
       giveItem: (entry, count) => this.connection.sendAdminGiveItem(entry, count),
       giveGold: gold => this.connection.sendAdminGiveGold(gold),
+      setGold: gold => this.connection.sendAdminSetGold(gold),
       setLevel: level => this.connection.sendAdminSetLevel(level),
       learnSpells: () => this.connection.sendAdminLearnSpells(),
       setInvincible: on => this.connection.sendAdminSetInvincible(on),

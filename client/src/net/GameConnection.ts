@@ -1244,6 +1244,8 @@ export interface GameConnection {
   sendAdminGiveItem(entry: number, count: number): void;
   /** GM only: add whole gold to the purse. The server refuses anyone else. */
   sendAdminGiveGold(gold: number): void;
+  /** GM only: make the purse exactly this much whole gold. The server refuses anyone else. */
+  sendAdminSetGold(gold: number): void;
   /** GM only: set the character's level, 1 to the cap. */
   sendAdminSetLevel(level: number): void;
   /** GM only: learn every rank of the class's spells. */
@@ -1419,6 +1421,7 @@ export class OfflineConnection implements GameConnection {
   sendAdminTeleport(): void {}
   sendAdminGiveItem(): void {}
   sendAdminGiveGold(): void {}
+  sendAdminSetGold(): void {}
   sendAdminSetLevel(): void {}
   sendAdminLearnSpells(): void {}
   sendAdminSetInvincible(): void {}

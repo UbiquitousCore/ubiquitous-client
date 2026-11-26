@@ -355,10 +355,12 @@ describe('getting into the world', () => {
     const conn = await connected();
     conn.sendAdminGiveItem(1234, 3);
     conn.sendAdminGiveGold(50);
+    conn.sendAdminSetGold(0);
     expect(socket.ofType('admin.giveItem')[0]).toMatchObject({
       payload: { entry: 1234, count: 3 },
     });
     expect(socket.ofType('admin.giveGold')[0]).toMatchObject({ payload: { gold: 50 } });
+    expect(socket.ofType('admin.setGold')[0]).toMatchObject({ payload: { gold: 0 } });
   });
 
   it('asks the server to set the level and learn the spells, for a GM', async () => {
