@@ -46,7 +46,9 @@ import { buildWaterTile } from './WaterFactory';
 import { WaterRipples } from './WaterRipples';
 import { ObjectShadows, collectShadows } from './ObjectShadows';
 import type { GroundCacheEntry } from './ObjectShadows';
-import { TargetRing, placeRing } from './TargetRing';
+import { POP_MS, TargetRing, placeRing } from './TargetRing';
+import { QuestRings } from './QuestRings';
+import type { RingPlacement } from './TargetRing';
 import type { Relation } from './TargetRing';
 
 /**
@@ -552,6 +554,9 @@ export class Renderer {
   };
   private post: PostEffects | null = null;
   private targetRing: TargetRing | null = null;
+  private questRings: QuestRings | null = null;
+  /** The units that wear a quest ring this frame, the target aside. */
+  private questRingIds: readonly EntityId[] = [];
   /** A model, so it turns in three dimensions and needs no ground fitting. */
   private guideArrow: THREE.Object3D | null = null;
   private guideArrowLoading = false;
@@ -720,6 +725,8 @@ export class Renderer {
     this.scene.add(this.shadows.object);
     this.targetRing = new TargetRing();
     this.scene.add(this.targetRing.object);
+    this.questRings = new QuestRings();
+    this.scene.add(this.questRings.object);
 
     this.scene.add(this.entityGroup);
     this.stripes = new WeaponStripes({
@@ -898,6 +905,7 @@ export class Renderer {
     this.shadows?.clear();
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     if (this.guideArrow) this.guideArrow.visible = false;
     this.clearTargetLabel();
     this.lastPlayerPos = null;
@@ -1221,6 +1229,7 @@ export class Renderer {
     this.syncRipples(world);
     this.syncShadows(world);
     this.syncTargetRing(world);
+    this.syncQuestRings(world);
     this.syncIcons();
   }
 
@@ -1469,6 +1478,30 @@ export class Renderer {
   setPlayerNameRelation(id: EntityId, relation: Relation): void {
     const label = this.views.get(id)?.nameLabel;
     if (label) recolourNameLabel(label, playerNameColour(relation));
+  }
+
+  /** Who wears the quest ring; the selected unit wears its selection ring instead. */
+  setQuestRings(ids: readonly EntityId[]): void {
+    this.questRingIds = ids;
+  }
+
+  private syncQuestRings(world: World): void {
+    if (!this.questRings) return;
+    const ground = {
+      groundPoint: (x: number, z: number, fromY: number) => world.groundPoint(x, z, fromY),
+      waterStateAt: (x: number, z: number, groundY: number) =>
+        world.terrain.waterStateAt(x, z, groundY),
+    };
+    const placements: RingPlacement[] = [];
+    for (const id of this.questRingIds) {
+      if (id === this.target?.id) continue;
+      const entity = world.entities.get(id);
+      const view = this.views.get(id);
+      if (!entity || !view) continue;
+      const placement = placeRing(ground, entity, view.shadowExtents, 'questUnit', POP_MS);
+      if (placement) placements.push(placement);
+    }
+    this.questRings.set(placements);
   }
 
   private syncTargetRing(world: World): void {
@@ -4103,6 +4136,7 @@ export class Renderer {
     // Local ids stop meaning anything here.
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     this.clearTargetLabel();
     for (const id of [...this.views.keys()]) this.detach(id);
     this.entityGroup.clear();
@@ -4139,6 +4173,7 @@ export class Renderer {
     this.shadows?.clear();
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     this.clearTargetLabel();
     this.lastPlayerPos = null;
     this.wasAtWaterline = false;
@@ -4190,6 +4225,8 @@ export class Renderer {
     this.clearTargetLabel();
     this.targetRing?.dispose();
     this.targetRing = null;
+    this.questRings?.dispose();
+    this.questRings = null;
     this.guideArrow?.removeFromParent();
     this.guideArrow = null;
     this.guideArrowLoading = false;

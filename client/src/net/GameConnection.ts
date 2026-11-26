@@ -228,6 +228,8 @@ export interface QuestObjective {
   objectiveItemCount: number;
   goalCount: number;
   objectiveStringId: number;
+  /** The creature a kill objective wants; absent for any other kind. */
+  objectiveCreature?: number;
 }
 
 export interface QuestRecord {

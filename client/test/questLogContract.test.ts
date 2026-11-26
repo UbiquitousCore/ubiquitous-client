@@ -69,3 +69,10 @@ describe('a quest log exactly as the server sends it', () => {
     });
   });
 });
+
+describe('a kill objective exactly as the server sends it', () => {
+  it('names the creature it wants, so every one in view can be marked', async () => {
+    const [quest] = await received();
+    expect(quest.objectives?.[0]?.objectiveCreature).toBe(90205);
+  });
+});

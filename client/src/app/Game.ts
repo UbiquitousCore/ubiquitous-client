@@ -60,7 +60,7 @@ import type { Locomotion } from '../gameplay/PlayerMovement';
 import { HeroDeath } from '../gameplay/heroDeath';
 import { CastFacing } from '../gameplay/castFacing';
 import { TravelNetwork } from '../gameplay/TravelNetwork';
-import type { ConnectionEvents, HeldAura } from '../net/GameConnection';
+import type { ConnectionEvents, HeldAura, QuestRecord } from '../net/GameConnection';
 import {
   approachActionNow,
   beginApproach,
@@ -279,7 +279,9 @@ import {
   setQuestReader,
   trackedQuest,
   questConversation,
+  questLog,
 } from '../ui/questStore';
+import { wantedCreatures, wearsQuestRing } from '../gameplay/questRings';
 import { classWord } from '../ui/npcGossip';
 import {
   isGhosted,
@@ -2456,6 +2458,7 @@ export class Game {
       if (this.questMarks.waiting) this.questMarks.settle();
       expireQuestMessages();
       this.syncTargetRing();
+      this.syncQuestRings();
       this.syncGuideArrow();
       this.lootAuras.sync();
       mark = performance.now();
@@ -2623,6 +2626,18 @@ export class Game {
   /** `fly` is this client's own and goes out as ordinary movement. */
   private movementState(): EntityMovementState {
     return movementStateForPosture(this.posture(), this.movement.moving, this.movement.direction);
+  }
+
+  /** Rebuilt only when the log is replaced, which every quest change does. */
+  private wanted = { log: [] as readonly QuestRecord[], creatures: new Set<number>() as ReadonlySet<number> };
+
+  private syncQuestRings(): void {
+    if (this.wanted.log !== questLog.value)
+      this.wanted = { log: questLog.value, creatures: wantedCreatures(questLog.value) };
+    const wanted = this.wanted.creatures;
+    const ids = [];
+    for (const unit of this.world.movers) if (wearsQuestRing(unit, wanted)) ids.push(unit.id);
+    this.renderer.setQuestRings(ids);
   }
 
   private syncGuideArrow(): void {

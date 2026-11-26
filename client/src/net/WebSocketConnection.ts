@@ -188,6 +188,9 @@ function questObjectives(value: unknown): QuestObjective[] | undefined {
       objectiveItemCount: count('objectiveItemCount'),
       goalCount: count('goalCount'),
       objectiveStringId: count('objectiveStringId'),
+      ...(typeof row.objectiveCreature === 'number'
+        ? { objectiveCreature: row.objectiveCreature }
+        : {}),
     };
   });
 }
