@@ -572,7 +572,7 @@ export interface CharacterSummary {
   /** Progress through the level, and the level's length. */
   xp: number;
   xpToLevel: number;
-  /** Set when the character was last played on a later game version than this server's; it cannot be entered here. */
+  /** Set when the character was made on another game version than this server's; it cannot be entered here. */
   needsGameVersion?: string;
 }
 
