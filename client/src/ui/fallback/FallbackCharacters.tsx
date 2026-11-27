@@ -9,6 +9,7 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { characters, frontEndActions, setStage, startDraft } from '../frontend/frontEndStore';
+import { lockedCharacterLine } from '../frontend/lockedCharacter';
 
 export function FallbackCharacters(): JSX.Element {
   const list = characters.value;
@@ -33,12 +34,13 @@ export function FallbackCharacters(): JSX.Element {
             className="flex items-center justify-between gap-2 rounded border border-parchment-700 px-2 py-1"
           >
             <span className="text-tiny">
-              {one.name} · {one.level}
+              {one.name} · {lockedCharacterLine(one.needsGameVersion) ?? one.level}
             </span>
             <span className="flex gap-2">
               <button
                 type="button"
                 className="rounded border border-parchment-700 px-2 py-1 text-tiny"
+                disabled={one.needsGameVersion !== undefined}
                 onClick={() => one.name && void frontEndActions().choose(one.name)}
               >
                 Enter

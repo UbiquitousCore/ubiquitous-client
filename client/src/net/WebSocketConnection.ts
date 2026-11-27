@@ -2528,6 +2528,9 @@ function readCharacters(payload: Record<string, unknown>, type: string): Charact
       level: optionalNumber(character, 'level', 1),
       xp: optionalNumber(character, 'xp', 0),
       xpToLevel: optionalNumber(character, 'xpToLevel', 0),
+      ...(typeof character.needsGameVersion === 'string'
+        ? { needsGameVersion: character.needsGameVersion }
+        : {}),
       gender: optionalNumber(character, 'gender', 0),
       race: optionalNumber(character, 'race', 0),
       class: optionalNumber(character, 'class', 0),

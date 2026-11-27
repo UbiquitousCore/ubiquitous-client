@@ -31,6 +31,7 @@ import { logger, setLogLevel } from '../core/log';
 import { ProviderNotReadyError } from '../core/errors';
 import type { ClientConfig } from '../core/config';
 import type { FileConfig } from '../core/FileConfig';
+import type { AssetSource } from '../assets/AssetProvider';
 import { ResourceSystem } from '../assets/ResourceSystem';
 import { WorkerAssetProvider } from '../assets/providers/WorkerAssetProvider';
 import { clearAllPacks, storageEstimate, whyNoStorage } from '../assets/vfs/PackStore';
@@ -126,6 +127,8 @@ import { selectViewZone } from './helpers/map/viewZone';
 import { worldEntryPlan } from './helpers/world/worldEntryPlan';
 import { AccountSession } from './features/frontEnd/AccountSession';
 import { buildDifferenceLine } from './features/frontEnd/buildDifference';
+import { chooseBuild, PICK, pickPrompt, wrongVersionLine } from './features/frontEnd/buildChoice';
+import { describeServer } from '../net/describeServer';
 import { loadSpellBook } from './helpers/spell/loadSpellBook';
 import { moneyChange } from './helpers/hud/moneyChange';
 import { creatureNameLookups, type NameLookup } from './helpers/hud/creatureNameLookups';
@@ -664,6 +667,7 @@ export class Game {
 
   /** The one predicate; a transport that skips the login screen must still report position. */
   private readonly online: boolean;
+  private readonly serverUrl: string | null;
   /** The ground the screens before the world stand on. */
   private readonly ground: GroundStage;
   private spawn: { mapId: number; position: [number, number, number] } | null = null;
@@ -704,6 +708,7 @@ export class Game {
     this.art = new UiArt(this.resources);
 
     this.online = fileConfig.server !== null;
+    this.serverUrl = fileConfig.server;
     this.world = new World(
       this.resources,
       {},
@@ -1467,22 +1472,29 @@ export class Game {
       await this.boot.choose(why, [{ id: 'continue', label: 'Continue anyway' }]);
     }
 
+    // Asked first, so the build mounted is the one the server plays.
+    let wanted: string | null = null;
+    if (this.serverUrl !== null) {
+      this.boot.show('Asking the server which game version it plays...');
+      wanted = await describeServer(this.serverUrl);
+      if (wanted) log.info(`the server plays game version ${wanted}`);
+    }
+
     const cached = await this.local.cachedBuilds();
+    const choice = chooseBuild(wanted, cached);
     let sourceId: string;
-    if (cached.length === 1) {
-      this.boot.show(`Using ${cached[0].label}...`);
-      sourceId = cached[0].id;
-    } else if (cached.length > 1) {
-      sourceId = await this.boot.choose('Game data:', [
-        ...cached,
-        { id: 'pick', label: 'Choose a different file...' },
-      ]);
+    if (choice.kind === 'use') {
+      const build = cached.find(one => one.id === choice.id);
+      this.boot.show(`Using ${build?.label ?? choice.id}...`);
+      sourceId = choice.id;
+    } else if (choice.kind === 'choose') {
+      sourceId = await this.boot.choose(choice.prompt, choice.options);
     } else {
-      sourceId = 'pick';
+      sourceId = PICK;
     }
 
     // A cached build missing `tables.bin` is the one reason left to ask for the file.
-    if (sourceId !== 'pick') {
+    if (sourceId !== PICK) {
       try {
         this.boot.show('Mounting...');
         await this.local.useSource(sourceId);
@@ -1490,7 +1502,7 @@ export class Game {
       } catch (err) {
         log.warn(`cached build unusable: ${String(err)}`);
         this.boot.show(`${(err as Error).message}`);
-        sourceId = 'pick';
+        sourceId = PICK;
       }
     }
 
@@ -1526,9 +1538,19 @@ export class Game {
       return;
     }
 
-    const files = await this.boot.pickFile('Choose your Order & Chaos .ipa', pickIpa, {
-      versions: true,
-    });
+    let offered: AssetSource;
+    for (;;) {
+      const files = await this.boot.pickFile(pickPrompt(wanted), pickIpa, { versions: true });
+      offered = await this.local.offer(files);
+      const mismatch = wrongVersionLine(wanted, offered.version);
+      if (!mismatch) break;
+      log.warn(mismatch);
+      const next = await this.boot.choose(mismatch, [
+        { id: 'again', label: `Choose a ${wanted} file...` },
+        { id: 'continue', label: 'Continue anyway' },
+      ]);
+      if (next === 'continue') break;
+    }
 
     // Packs left by an earlier file, or a half-finished extraction, would
     // otherwise fill the quota the new extraction needs; on a phone that ends
@@ -1537,7 +1559,7 @@ export class Game {
     this.boot.show('Clearing previous game files...');
     await clearAllPacks();
     this.boot.show('Mounting...');
-    await this.local.useSource((await this.local.offer(files)).id);
+    await this.local.useSource(offered.id);
   }
 
   /**
