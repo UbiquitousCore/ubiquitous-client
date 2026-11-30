@@ -9,7 +9,9 @@
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 
+import { player } from '../hudStore';
 import type { Unit } from '../hudStore';
+import { LEVEL_BAND_COLOUR, levelBand } from '../levelBand';
 import { barRun, faceFor, shareOf } from '../art/faceRuns';
 import type { ScreenSpec } from '../art/uiSpec';
 import { LIGHT, useWorn, useWornScreen } from '../art/useWorn';
@@ -31,6 +33,14 @@ const CORNER = { unplaced: true } as const;
  * radius exceeds it (22.0) so the rim covers the photo's edge.
  */
 const SOCKET = { dx: 1.0, dy: -2.6, r: 22.4 };
+
+/**
+ * How far the gargoyle reaches left of the ring's box, in movie units,
+ * measured off the 1.1.4 movie (31% of the 75-unit box), less a nudge in.
+ * Own choice: 3 units in, where the movie leaves a sliver of air.
+ */
+const GARGOYLE_NUDGE = 3;
+const GARGOYLE_REACH = 23.3 - GARGOYLE_NUDGE;
 
 /** The name banner's corner from the same spot, read off the movie (banner and HUD share a stage point). */
 const BANNER = { dx: 4.2, dy: -33.1 };
@@ -148,6 +158,12 @@ function Worn({
   const spot = portraitAt ? under.find(portraitAt) : undefined;
   const isPlayer = target.kind === 'player';
   const swap = spec.pieces?.switch;
+  const gargoyle = target.rank ? spec.pieces?.elite : undefined;
+  // A creature's level says how hard it is for the player; anyone else's is plain.
+  const levelColour =
+    target.kind === 'creature' && player.value
+      ? LEVEL_BAND_COLOUR[levelBand(target.level, player.value.level)]
+      : undefined;
 
   /** A point `dx, dy` movie units from the portrait spot, as a percentage of the frame. */
   const fromSpot = (dx: number, dy: number): { left: string; top: string } => ({
@@ -167,7 +183,9 @@ function Worn({
       aria-label={target.name}
       // No `overflow-hidden` here: the banner is placed outside this box.
       className={cx('relative touch-none', className)}
-      style={under.sized}
+      // Room kept for the gargoyle on every target, so the frame stands still
+      // between ranks and the gargoyle clears the player's frame beside it.
+      style={{ ...under.sized, marginLeft: `${GARGOYLE_REACH * under.perUnit}px` }}
     >
       {/*
        * The name banner and toolbar (`dlgTopBar`) at `BANNER`, painted first
@@ -187,6 +205,22 @@ function Worn({
             actions={canAct ? actions : []}
             open={toolbarOpen}
             onOpenChange={setToolbarOpen}
+          />
+        </div>
+      )}
+
+      {/* Behind the ring, which it curls round, where the movie lays it. */}
+      {gargoyle && (
+        <div
+          data-gargoyle
+          className="pointer-events-none absolute inset-0"
+          style={{ transform: `translateX(${GARGOYLE_NUDGE * under.perUnit}px)` }}
+        >
+          <WornPiece
+            dialog={gargoyle.dialog ?? spec.dialog}
+            part={gargoyle.part}
+            driven
+            within={frame}
           />
         </div>
       )}
@@ -245,7 +279,17 @@ function Worn({
         </div>
       )}
 
-      {level && <span style={lettered.words(level, LIGHT)}>{target.level}</span>}
+      {level && (
+        <span
+          data-level
+          style={{
+            ...lettered.words(level, LIGHT),
+            ...(levelColour ? { color: levelColour } : {}),
+          }}
+        >
+          {target.level}
+        </span>
+      )}
     </div>
   );
 }

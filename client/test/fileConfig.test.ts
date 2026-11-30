@@ -166,7 +166,7 @@ describe('adminPanelAllowed', () => {
     expect(adminPanelAllowed(false, false, false)).toBe(false);
   });
 
-  it('never shows it when not wanted, GM or not', () => {
-    expect(adminPanelAllowed(false, true, true)).toBe(false);
+  it('shows it to a GM against a server even where the build or file does not want it', () => {
+    expect(adminPanelAllowed(false, true, true)).toBe(true);
   });
 });

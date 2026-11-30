@@ -54,3 +54,14 @@ describe('Input and letting go of a target', () => {
     field.remove();
   });
 });
+
+describe('Input and the jump button held down', () => {
+  it('rises for as long as it is held, as the swim-up key does', () => {
+    input = new Input(document.createElement('div'));
+    input.holdJump(true);
+    expect(input.sample().ascend).toBe(true);
+    expect(input.sample().ascend).toBe(true);
+    input.holdJump(false);
+    expect(input.sample().ascend).toBe(false);
+  });
+});

@@ -66,6 +66,8 @@ export interface AdminControls {
   giveItem(entry: number, count: number): void;
   /** Ask the server for whole gold. It refuses anyone who is not a GM. */
   giveGold(gold: number): void;
+  /** Ask the server to make the purse exactly this much whole gold. It refuses anyone who is not a GM. */
+  setGold(gold: number): void;
   /** Ask the server to set the character's level. It refuses anyone who is not a GM. */
   setLevel(level: number): void;
   /** Ask the server to teach every rank of the class's spells. It refuses anyone who is not a GM. */
@@ -134,11 +136,13 @@ export class AdminPanel {
         <button id="adm-learn" class="${BUTTON}">Learn all spells</button>
         <div class="${HINT}">Every rank of your class's spells, whatever the level.</div>
 
-        <label class="${LABEL}">Give gold</label>
+        <label class="${LABEL}">Gold</label>
         <div class="${ROW}">
-          <input type="number" id="adm-gold" min="1" max="100000" value="100" class="${FIELD}">
+          <input type="number" id="adm-gold" min="0" max="100000" value="100" class="${FIELD}">
           <button id="adm-gold-give" class="${BUTTON}">Give</button>
+          <button id="adm-gold-set" class="${BUTTON}">Set</button>
         </div>
+        <div class="${HINT}">Give adds to your purse; Set makes it exactly this much.</div>
 
         <div class="mt-2 flex flex-col gap-1">
           <label class="${CHECK}"><input type="checkbox" id="adm-hud-toggle"> Show debug HUD</label>
@@ -414,6 +418,12 @@ export class AdminPanel {
       status.textContent = `asked for ${amount} gold`;
     };
     this.on(giveGold, 'click', giveTheGold);
+    this.on(this.$<HTMLButtonElement>('adm-gold-set'), 'click', () => {
+      const amount = Math.floor(Number(gold.value));
+      if (!Number.isFinite(amount) || amount < 0) return;
+      this.game.setGold(amount);
+      status.textContent = `asked to set your gold to ${amount}`;
+    });
     this.on(gold, 'keydown', event => {
       if ((event as KeyboardEvent).key === 'Enter') giveTheGold();
     });

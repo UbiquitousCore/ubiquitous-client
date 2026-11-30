@@ -14,7 +14,9 @@ vi.mock('../../src/ui/art/pieceCanvas', () => ({
 import { ArtFocusPanel, castFaces, gaugeFaces } from '../../src/ui/components/ArtFocusPanel';
 import { setMovie } from '../../src/ui/art/pieceStore';
 import { uiSpec } from '../../src/ui/art/uiSpec';
+import { setPlayer } from '../../src/ui/hudStore';
 import type { Unit } from '../../src/ui/hudStore';
+import { LEVEL_BAND_COLOUR, levelBand } from '../../src/ui/levelBand';
 import type { UiSkinData, UiSkinPlaced } from '../../src/assets/types';
 import { clearMovies } from '../helpers/stores';
 
@@ -169,7 +171,7 @@ const spec = {
         of: { health: 'targetHP', mana: 'targetMP', vigor: 'targetPower', morale: 'targetRage' },
       },
       hidden: ['elitemask'],
-      pieces: { switch: { part: 'btnChangetarget' } },
+      pieces: { switch: { part: 'btnChangetarget' }, elite: { part: 'elitemask' } },
     },
     playerLink: {
       dialog: 'dlgPlayerLink',
@@ -287,6 +289,34 @@ describe('ArtFocusPanel', () => {
     for (const parts of frames) {
       expect(parts).not.toContain('groupTip');
       expect(parts).not.toContain('btnChangetarget');
+    }
+  });
+
+  it('curls the gargoyle round a creature ranked above ordinary, and round no other', () => {
+    uiSpec.value = spec;
+    setMovie({ skin: skin(), art: new Map() });
+    const ranked = render(<ArtFocusPanel unit={{ ...mob, rank: 'elite' }} actions={[]} />);
+    expect(ranked.container.querySelector('[data-gargoyle] img')).toBeTruthy();
+    ranked.unmount();
+    const plain = render(<ArtFocusPanel unit={mob} actions={[]} />);
+    expect(plain.container.querySelector('[data-gargoyle]')).toBeNull();
+  });
+
+  it("colours a creature's level by how far it stands from the player's, and a player's not at all", () => {
+    uiSpec.value = spec;
+    setMovie({ skin: skin(), art: new Map() });
+    setPlayer({ ...player, id: 'me', level: 59 });
+    try {
+      const creature = render(<ArtFocusPanel unit={{ ...mob, kind: 'creature' }} actions={[]} />);
+      const level = creature.container.querySelector<HTMLElement>('[data-level]')!;
+      expect(level.style.color).toBe(LEVEL_BAND_COLOUR[levelBand(62, 59)]);
+      creature.unmount();
+      const other = render(<ArtFocusPanel unit={player} actions={[]} />);
+      expect(other.container.querySelector<HTMLElement>('[data-level]')!.style.color).not.toContain(
+        '--color-level',
+      );
+    } finally {
+      setPlayer(null);
     }
   });
 

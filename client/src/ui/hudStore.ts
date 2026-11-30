@@ -54,6 +54,8 @@ export interface Unit {
   networkId?: number;
   /** Class or creature type, shown on the target frame. */
   kind?: string;
+  /** A creature ranked above ordinary (`rare`, `elite`, `boss`, `worldBoss`); its portrait wears a gargoyle. */
+  rank?: string;
   /** True once the server says this body is dead. Greys the frame. */
   dead?: boolean;
   /** In a fight, per the server; each frame shows its own unit's marker. */

@@ -59,12 +59,14 @@ export type WireIdLookup = (networkId: number) => string | undefined;
 
 export type AppearanceInput = Omit<IdOf<'networkAppearance'>, 'kind'>;
 
-/** For the local player's own body, resolved at apply time: it may not exist yet after a zone load. */
-export type UnownedAppearance = (
-  networkId: number,
-  equipment: number[],
-  weapons?: EquippedHands,
-) => void;
+/**
+ * The local player's own body, which this class does not build: dressed at
+ * apply time, as it may not exist yet after a zone load.
+ */
+export interface OwnAppearance {
+  isSelf(networkId: number): boolean;
+  dress(equipment: number[], weapons?: EquippedHands): void;
+}
 
 /** The one-frame clip a model drawn standing has for lying down. */
 const LYING_CLIP = 'dead_ground';
@@ -286,7 +288,7 @@ export class NetworkBodies {
     private readonly views: BodyViews,
     private readonly lookups: BodyLookups,
     private readonly wireIdFor: WireIdLookup = () => undefined,
-    private readonly unownedAppearance: UnownedAppearance = () => {},
+    private readonly own: OwnAppearance = { isSelf: () => false, dress: () => {} },
     private readonly random: () => number = Math.random,
   ) {}
 
@@ -791,6 +793,7 @@ export class NetworkBodies {
           networkDead: snapshot.dead,
           companion: snapshot.companion,
           networkNeverFightsBack: snapshot.neverFightsBack,
+          networkRank: snapshot.rank,
           networkInCombat: snapshot.inCombat,
           networkLootable: snapshot.lootable,
         };
@@ -889,8 +892,10 @@ export class NetworkBodies {
     const actor = this.networkActors.get(networkId);
     const input = actor?.appearanceInput;
     if (!actor || !input) {
-      if (live) this.unownedAppearance(networkId, equipment, hands);
-      else log.debug(`dropping appearance for ${networkId}, gone with the last zone`);
+      // Everyone's changes are heard map-wide, most of them from bodies not
+      // built here; only the hero's own may dress the hero.
+      if (live && this.own.isSelf(networkId)) this.own.dress(equipment, hands);
+      else log.debug(`dropping appearance for ${networkId}, no body here to wear it`);
       return;
     }
     const wanted: AppearanceInput = { ...input, equipment };

@@ -9,7 +9,7 @@ import { WornCaptions } from '../art/WornCaptions';
 import { ArtAbout } from './ArtAbout';
 import { WornField, WornHit, WornPanel, useHeld } from './wornBits';
 import { busy, frontEndActions, say } from './frontEndStore';
-import { rememberAccount, rememberedAccount } from './rememberedAccount';
+import { rememberSignIn, rememberedSignIn } from './rememberedAccount';
 
 /** Our own name for this screen. The spec says which piece of the movie wears it. */
 export const SIGN_IN_SCREEN = 'signIn';
@@ -25,7 +25,8 @@ export function ArtSignIn(): JSX.Element | null {
 
 function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
   const { hold, faces } = useHeld();
-  const [remember, setRemember] = useState(() => rememberedAccount() !== null);
+  const [kept] = useState(rememberedSignIn);
+  const [remember, setRemember] = useState(kept !== null);
   /** The cross is only there while remembering is on. */
   const tick = remember ? [] : [spec.panels?.remembered ?? ''].filter(Boolean);
   const worn = useWorn(
@@ -34,9 +35,9 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
     { shown: spec.shown ?? [], hidden: [...(spec.hidden ?? []), ...tick], frames: faces },
     { movie: spec.movie },
   );
-  const [account, setAccount] = useState(() => rememberedAccount() ?? '');
+  const [account, setAccount] = useState(kept?.account ?? '');
   const [about, setAbout] = useState(false);
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(kept?.password ?? '');
   const working = busy.value;
 
   if (!worn.image || !worn.frame) return null;
@@ -49,7 +50,7 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
     }
     // Sent exactly as typed. How a credential is formed is the server's
     // business, and transforming it here would be inventing a scheme.
-    rememberAccount(account, remember);
+    rememberSignIn(account, password, remember);
     void frontEndActions().signIn(account, password);
   };
 
@@ -106,7 +107,7 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
         ))}
       {about && <ArtAbout onClose={() => setAbout(false)} />}
 
-      {/* Whether the account name is kept for next time. */}
+      {/* Whether the account and password are kept for next time. */}
       {Object.entries(spec.actions ?? {})
         .filter(([, what]) => what === 'remember')
         .map(([where]) => (
@@ -120,7 +121,7 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
             onPress={() => {
               const next = !remember;
               setRemember(next);
-              if (!next) rememberAccount('', false);
+              if (!next) rememberSignIn('', '', false);
             }}
           />
         ))}

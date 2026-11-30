@@ -6,7 +6,13 @@ vi.mock('../../src/ui/art/pieceCanvas', () => ({
   drawPiece: () => ({ url: 'blob:hud', width: 200, height: 200 }),
 }));
 
-import { GameHud, setCastCallback, setHeadshotSource, setJumpCallback } from '../../src/ui/GameHud';
+import {
+  GameHud,
+  setCastCallback,
+  setHeadshotSource,
+  setJumpCallback,
+  setJumpHoldCallback,
+} from '../../src/ui/GameHud';
 import {
   clearTarget,
   closeCharacterWindow,
@@ -690,6 +696,17 @@ describe('GameHud', () => {
       const { container } = render(<GameHud />);
       fireEvent.click(container.querySelector('[data-jump]')!);
       expect(onJump).toHaveBeenCalledTimes(1);
+    });
+
+    it('says when the jump button is held down and when it is let go', () => {
+      wearBar();
+      const onHold = vi.fn();
+      setJumpHoldCallback(onHold);
+      const { container } = render(<GameHud />);
+      const button = container.querySelector('[data-jump]')!;
+      fireEvent.pointerDown(button);
+      fireEvent.pointerUp(button);
+      expect(onHold.mock.calls).toEqual([[true], [false]]);
     });
   });
 

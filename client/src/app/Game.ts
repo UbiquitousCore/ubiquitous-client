@@ -61,7 +61,7 @@ import type { Locomotion } from '../gameplay/PlayerMovement';
 import { HeroDeath } from '../gameplay/heroDeath';
 import { CastFacing } from '../gameplay/castFacing';
 import { TravelNetwork } from '../gameplay/TravelNetwork';
-import type { ConnectionEvents, HeldAura } from '../net/GameConnection';
+import type { ConnectionEvents, HeldAura, QuestRecord } from '../net/GameConnection';
 import {
   approachActionNow,
   beginApproach,
@@ -177,7 +177,13 @@ import { WebSocketConnection } from '../net/WebSocketConnection';
 import { BootScreen, Hud } from '../ui/Hud';
 import { setCharacters, setOutfit, setStage, say } from '../ui/frontend/frontEndStore';
 import { SelectionScene } from '../renderer/SelectionScene';
-import { mountGameHud, setCastCallback, setHeadshotSource, setJumpCallback } from '../ui/GameHud';
+import {
+  mountGameHud,
+  setCastCallback,
+  setHeadshotSource,
+  setJumpCallback,
+  setJumpHoldCallback,
+} from '../ui/GameHud';
 import { setSessionActions } from '../ui/sessionStore';
 import { setBodyStageSource } from '../ui/components/BodyStage';
 import {
@@ -283,7 +289,9 @@ import {
   setQuestReader,
   trackedQuest,
   questConversation,
+  questLog,
 } from '../ui/questStore';
+import { wantedCreatures, wearsQuestRing } from '../gameplay/questRings';
 import { classWord } from '../ui/npcGossip';
 import {
   isGhosted,
@@ -728,7 +736,10 @@ export class Game {
       this.renderer,
       this.resources,
       id => this.wireIdFor(id),
-      (_networkId, equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      {
+        isSelf: networkId => this.whoIs.isSelf(networkId),
+        dress: (equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      },
     );
     this.pets = new PetFollowers(this.world, this.bodies, networkId => {
       if (this.whoIs.isSelf(networkId)) return this.world.player ?? undefined;
@@ -910,6 +921,7 @@ export class Game {
         ? () => this.dismount()
         : null;
     setJumpCallback(() => this.input.requestJump());
+    setJumpHoldCallback(held => this.input.holdJump(held));
     // Saved locally first, then sent; offline the change lasts as long as the tab.
     setActionSlotSink(record => this.connection.sendActionSlot(record));
     // `ui/` never reaches the connection itself; it asks through these.
@@ -925,7 +937,7 @@ export class Game {
     this.looting.installActions();
     installMailActions(this.connection);
     installSummonActions(this.connection);
-    setDeathActions({ reviveAtCemetery: () => this.releaseSpirit() });
+    setDeathActions({ reviveAtCemetery: () => this.goToGraveyard() });
     setChatSink((channel, text) => this.connection.sendChat(channel, text));
     // `targetId` is the local unit id the plus-menu was opened on, not a network id.
     setWhisperSink((targetId, text) => {
@@ -1164,6 +1176,7 @@ export class Game {
       searchItems: async query => searchItems(await this.itemCatalog(), query),
       giveItem: (entry, count) => this.connection.sendAdminGiveItem(entry, count),
       giveGold: gold => this.connection.sendAdminGiveGold(gold),
+      setGold: gold => this.connection.sendAdminSetGold(gold),
       setLevel: level => this.connection.sendAdminSetLevel(level),
       learnSpells: () => this.connection.sendAdminLearnSpells(),
       setInvincible: on => this.connection.sendAdminSetInvincible(on),
@@ -1823,6 +1836,9 @@ export class Game {
         // Closing the connection signs out; the server saves the hero.
         this.connection.disconnect();
         window.location.reload();
+      },
+      unstuck: () => {
+        if (this.inGame) this.goToGraveyard();
       },
     });
   }
@@ -2485,6 +2501,7 @@ export class Game {
       if (this.questMarks.waiting) this.questMarks.settle();
       expireQuestMessages();
       this.syncTargetRing();
+      this.syncQuestRings();
       this.syncGuideArrow();
       this.lootAuras.sync();
       mark = performance.now();
@@ -2652,6 +2669,18 @@ export class Game {
   /** `fly` is this client's own and goes out as ordinary movement. */
   private movementState(): EntityMovementState {
     return movementStateForPosture(this.posture(), this.movement.moving, this.movement.direction);
+  }
+
+  /** Rebuilt only when the log is replaced, which every quest change does. */
+  private wanted = { log: [] as readonly QuestRecord[], creatures: new Set<number>() as ReadonlySet<number> };
+
+  private syncQuestRings(): void {
+    if (this.wanted.log !== questLog.value)
+      this.wanted = { log: questLog.value, creatures: wantedCreatures(questLog.value) };
+    const wanted = this.wanted.creatures;
+    const ids = [];
+    for (const unit of this.world.movers) if (wearsQuestRing(unit, wanted)) ids.push(unit.id);
+    this.renderer.setQuestRings(ids);
   }
 
   private syncGuideArrow(): void {
@@ -3422,10 +3451,9 @@ export class Game {
 
   /**
    * The unstuck request: release spirit when dead, "send me to a graveyard"
-   * when alive. TODO: the alive half has no control, and `unstuck_refused`
-   * gets no reaction.
+   * when alive (the settings page's Unstuck row).
    */
-  releaseSpirit(): void {
+  goToGraveyard(): void {
     this.connection.sendPlayerUnstuck();
   }
 

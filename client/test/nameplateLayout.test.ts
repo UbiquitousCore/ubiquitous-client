@@ -89,6 +89,16 @@ describe('how high above a body the plate sits', () => {
     expect(namePlateHeight(body, 1.8)).toBeCloseTo(2.4, 5);
   });
 
+  it('is in the body’s own units, since the plate is drawn scaled with the body', () => {
+    // A creature drawn at twice size: the anchor's 2.4 lands at 4.8 in the
+    // world, and the plate is scaled again by the body it hangs from.
+    const body = withAnchor(2.4);
+    body.scale.setScalar(2);
+    body.updateMatrixWorld(true);
+
+    expect(namePlateHeight(body, 1.8)).toBeCloseTo(2.4, 5);
+  });
+
   it('clears the body when there is no anchor', () => {
     const bare = new THREE.Object3D();
 

@@ -18,6 +18,7 @@ import { itemIcons, itemNames } from '../inventoryStore';
 import { formatMoney, namedCoins } from '../money';
 import { objectiveLines, questName, questString } from '../questStore';
 import { ArtItemCard, HELD_CARD, cardFor } from './ArtItemCard';
+import { cx } from './cx';
 
 /** Our name for this screen. The spec says which dialog wears it. */
 export const QUEST_SCREEN = 'questTalk';
@@ -32,12 +33,6 @@ const HIT =
  * run hard up to the parchment's torn border.
  */
 const SIDE_ROOM = 12;
-
-/**
- * The face of the choice group's `bluehot` glow drawn round the picked
- * reward. Own choice: the movie pulses it; held still on its brightest face.
- */
-const PICKED_GLOW_FACE = 7;
 
 /** One thing this screen offers to do about the quest it is showing. */
 export interface QuestOffer {
@@ -208,17 +203,6 @@ function Worn({
               box={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
             />
           ) : null}
-          {picked && slot && group ? (
-            // Laid where the movie lays it on the first slot, which every slot is drawn as.
-            <WornPiece
-              dialog={spec.dialog}
-              part={`${group}/bluehot`}
-              alone
-              driven
-              face={PICKED_GLOW_FACE}
-              within={slot.box}
-            />
-          ) : null}
           {icon ? (
             <img
               src={iconUrl(icon)}
@@ -252,7 +236,11 @@ function Worn({
             if (picks) setChoice(at);
             read(item, event);
           }}
-          className="relative shrink-0 cursor-pointer border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-brass-300"
+          className={cx(
+            'relative shrink-0 cursor-pointer rounded-chrome border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-brass-300',
+            // The art's own glows for this are not laid on the slot, so the picked one wears the selection glow every screen does.
+            picked && 'shadow-selected',
+          )}
           style={box}
         >
           {inside}

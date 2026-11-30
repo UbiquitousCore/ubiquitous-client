@@ -72,6 +72,8 @@ export interface EntitySnapshot {
   dead?: boolean;
   /** A creature that never fights back (a training dummy). */
   neverFightsBack?: boolean;
+  /** A creature ranked above ordinary: `rare`, `elite`, `boss` or `worldBoss`. */
+  rank?: string;
   /** What the body wears when first sent; `aura.applied` reports only changes. */
   auras?: HeldAura[];
   inCombat?: boolean;
@@ -243,6 +245,8 @@ export interface QuestObjective {
   objectiveItemCount: number;
   goalCount: number;
   objectiveStringId: number;
+  /** The creature a kill objective wants; absent for any other kind. */
+  objectiveCreature?: number;
 }
 
 export interface QuestRecord {
@@ -1273,6 +1277,8 @@ export interface GameConnection {
   sendAdminGiveItem(entry: number, count: number): void;
   /** GM only: add whole gold to the purse. The server refuses anyone else. */
   sendAdminGiveGold(gold: number): void;
+  /** GM only: make the purse exactly this much whole gold. The server refuses anyone else. */
+  sendAdminSetGold(gold: number): void;
   /** GM only: set the character's level, 1 to the cap. */
   sendAdminSetLevel(level: number): void;
   /** GM only: learn every rank of the class's spells. */
@@ -1448,6 +1454,7 @@ export class OfflineConnection implements GameConnection {
   sendAdminTeleport(): void {}
   sendAdminGiveItem(): void {}
   sendAdminGiveGold(): void {}
+  sendAdminSetGold(): void {}
   sendAdminSetLevel(): void {}
   sendAdminLearnSpells(): void {}
   sendAdminSetInvincible(): void {}

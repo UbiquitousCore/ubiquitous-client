@@ -94,7 +94,8 @@ export function WornPiece({
       src={worn.image.url}
       alt={alt ?? ''}
       aria-hidden={alt ? undefined : 'true'}
-      className="block"
+      // `max-w-none`: a part laid within a smaller box (a glow, a gargoyle) reaches past it, and the base cap would shrink it to fit.
+      className="block max-w-none"
       style={{ ...placed, ...box }}
       draggable={false}
     />

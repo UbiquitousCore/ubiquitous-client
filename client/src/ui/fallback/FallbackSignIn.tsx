@@ -9,12 +9,12 @@ import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 
 import { busy, frontEndActions, say } from '../frontend/frontEndStore';
-import { rememberAccount, rememberedAccount } from '../frontend/rememberedAccount';
+import { rememberSignIn, rememberedSignIn } from '../frontend/rememberedAccount';
 
 export function FallbackSignIn(): JSX.Element {
-  const [account, setAccount] = useState(() => rememberedAccount() ?? '');
-  const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(() => rememberedAccount() !== null);
+  const [account, setAccount] = useState(() => rememberedSignIn()?.account ?? '');
+  const [password, setPassword] = useState(() => rememberedSignIn()?.password ?? '');
+  const [remember, setRemember] = useState(() => rememberedSignIn() !== null);
   const working = busy.value;
 
   const submit = (): void => {
@@ -25,7 +25,7 @@ export function FallbackSignIn(): JSX.Element {
     }
     // Sent exactly as typed. How a credential is formed is the server's
     // business, and transforming it here would be inventing a scheme.
-    rememberAccount(account, remember);
+    rememberSignIn(account, password, remember);
     void frontEndActions().signIn(account, password);
   };
 

@@ -64,6 +64,8 @@ interface Setting {
   set?(at: number): Partial<OptionsState>;
   /** The action a key row binds: pressing it listens for the next key. */
   binds?: BindableAction;
+  /** A row that does something rather than change a setting; the page closes after it. */
+  run?(): void;
 }
 
 /** A row for one action's keys. */
@@ -175,15 +177,21 @@ const SETTINGS: Record<string, Setting> = {
             10,
     }),
   },
+  unstuck: {
+    label: 'Unstuck (back to the graveyard)',
+    next: () => ({}),
+    run: () => sessionActions().unstuck(),
+  },
   ...Object.fromEntries(ACTIONS.map(action => [`key:${action}`, keyRow(action)])),
 };
 
 /**
  * Settings the page has no switch for (1.1.4 has eleven) get rows built from
- * its own art, below the last: the four of this client's own, then a row for
- * each action's keys.
+ * its own art, below the last: Unstuck, this client's own settings, then a row
+ * for each action's keys.
  */
 const EXTRA_ROWS: readonly string[] = [
+  'unstuck',
   'fog',
   'toneMapping',
   ...ACTIONS.map(action => `key:${action}`),
@@ -787,11 +795,13 @@ function Worn({ onClose, spec }: ArtOptionsWindowProps & { spec: ScreenSpec }): 
                     {...(setting.binds ? { 'aria-pressed': waiting } : {})}
                     aria-label={says}
                     data-extra-setting={what}
-                    onClick={() =>
-                      setting.binds
-                        ? setListening(setting.binds)
-                        : setOptions({ ...held, ...setting.next(held) })
-                    }
+                    onClick={() => {
+                      if (setting.run) {
+                        setting.run();
+                        onClose();
+                      } else if (setting.binds) setListening(setting.binds);
+                      else setOptions({ ...held, ...setting.next(held) });
+                    }}
                     onKeyDown={event => {
                       const action = setting.binds;
                       if (!action || listening !== action) return;

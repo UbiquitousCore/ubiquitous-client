@@ -480,3 +480,35 @@ describe('TileStreamer map changes', () => {
     expect(h.streamer.centreTile).toBeNull();
   });
 });
+
+describe('the same map loaded again before its tiles have landed', () => {
+  it('still counts the new load as pending when the old one lands late', async () => {
+    // Switching characters on one map: the first load's tiles are still in
+    // flight when the second asks for the same keys.
+    const held: Array<() => void> = [];
+    const streamer = new TileStreamer(
+      {
+        tile(mapId, tx, tz): Promise<TileData> {
+          return new Promise(resolve => {
+            held.push(() =>
+              resolve({ mapId, tile: [tx, tz], terrain: null, placements: [], collision: [] }),
+            );
+          });
+        },
+      },
+      { addTile: () => undefined, dropTile: () => undefined },
+      { blockSize: 1, slack: 0 },
+    );
+    streamer.setMap(1);
+    streamer.update(...at(0, 0));
+    const first = held.splice(0);
+    streamer.setMap(1);
+    streamer.update(...at(0, 0));
+    const asked = streamer.pending;
+    expect(asked).toBeGreaterThan(0);
+
+    for (const land of first) land();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(streamer.pending).toBe(asked);
+  });
+});

@@ -74,7 +74,8 @@
         "maxDuration": 0,
         "remaining": 0
       }
-    ]
+    ],
+    "rank": "elite"
   },
   "spell.book": {
     "spells": [90101, 90102],
@@ -240,7 +241,8 @@
         "objectiveItem": 0,
         "objectiveItemCount": 0,
         "goalCount": 4,
-        "objectiveStringId": 90201
+        "objectiveStringId": 90201,
+        "objectiveCreature": 90205
       }
     ]
   },
@@ -260,7 +262,8 @@
         "objectiveItem": 0,
         "objectiveItemCount": 0,
         "goalCount": 4,
-        "objectiveStringId": 90201
+        "objectiveStringId": 90201,
+        "objectiveCreature": 90205
       }
     ],
     "counters": [
@@ -299,7 +302,8 @@
             "objectiveItem": 0,
             "objectiveItemCount": 0,
             "goalCount": 4,
-            "objectiveStringId": 90201
+            "objectiveStringId": 90201,
+            "objectiveCreature": 90205
           }
         ],
         "minLevel": 1,

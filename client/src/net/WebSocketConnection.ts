@@ -189,6 +189,9 @@ function questObjectives(value: unknown): QuestObjective[] | undefined {
       objectiveItemCount: count('objectiveItemCount'),
       goalCount: count('goalCount'),
       objectiveStringId: count('objectiveStringId'),
+      ...(typeof row.objectiveCreature === 'number'
+        ? { objectiveCreature: row.objectiveCreature }
+        : {}),
     };
   });
 }
@@ -1163,6 +1166,10 @@ export class WebSocketConnection implements GameConnection {
 
   sendAdminGiveGold(gold: number): void {
     this.send(OUTBOUND.adminGiveGold, { gold });
+  }
+
+  sendAdminSetGold(gold: number): void {
+    this.send(OUTBOUND.adminSetGold, { gold });
   }
 
   sendAdminSetLevel(level: number): void {
@@ -2366,6 +2373,7 @@ export class WebSocketConnection implements GameConnection {
       ...(payload.offersQuests === true ? { offersQuests: true } : {}),
       ...(typeof payload.faction === 'number' ? { faction: payload.faction } : {}),
       ...(payload.neverFightsBack === true ? { neverFightsBack: true } : {}),
+      ...(typeof payload.rank === 'string' ? { rank: payload.rank } : {}),
       ...(Array.isArray(payload.auras) && payload.auras.length > 0
         ? { auras: this.heldAuras(payload.auras, type) }
         : {}),

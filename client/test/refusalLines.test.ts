@@ -12,6 +12,16 @@ describe('refusalLines', () => {
     });
   });
 
+  it('reports a refused unstuck with the server reason', () => {
+    expect(
+      refusalLines({
+        code: 'unstuck_refused',
+        reason: 'That is not ready yet.',
+        askedRecently: false,
+      }).report,
+    ).toEqual(['That is not ready yet.']);
+  });
+
   it('reports a refused dungeon reset in the game’s own words', () => {
     expect(
       refusalLines({ code: 'dungeon_reset_refused', reason: 'x', askedRecently: false }).report,

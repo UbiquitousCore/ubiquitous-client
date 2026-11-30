@@ -30,6 +30,7 @@ function controls(over: Partial<AdminControls> = {}) {
     ]),
     giveItem: vi.fn(),
     giveGold: vi.fn(),
+    setGold: vi.fn(),
     setLevel: vi.fn(),
     learnSpells: vi.fn(),
     setInvincible: vi.fn(),
@@ -218,6 +219,18 @@ describe('AdminPanel against AdminControls', () => {
 
       expect(game.giveGold).toHaveBeenCalledTimes(1);
       expect(game.giveGold).toHaveBeenCalledWith(250);
+    });
+
+    it('sets the purse to the gold typed, zero included, and nothing for a negative amount', async () => {
+      const game = await open();
+      $<HTMLInputElement>('adm-gold').value = '0';
+      $<HTMLButtonElement>('adm-gold-set').click();
+      $<HTMLInputElement>('adm-gold').value = '-5';
+      $<HTMLButtonElement>('adm-gold-set').click();
+
+      expect(game.setGold).toHaveBeenCalledTimes(1);
+      expect(game.setGold).toHaveBeenCalledWith(0);
+      expect(game.giveGold).not.toHaveBeenCalled();
     });
 
     it('sets the level typed, and nothing for a bad one', async () => {

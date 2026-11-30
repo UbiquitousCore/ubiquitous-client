@@ -134,6 +134,7 @@ export const OUTBOUND = {
   adminTeleport: 'admin.teleport',
   adminGiveItem: 'admin.giveItem',
   adminGiveGold: 'admin.giveGold',
+  adminSetGold: 'admin.setGold',
   adminSetLevel: 'admin.setLevel',
   adminSetInvincible: 'admin.setInvincible',
   adminLearnSpells: 'admin.learnSpells',

@@ -7,6 +7,8 @@ import type { RawTextureRequest } from './TerrainFactory';
 
 /** What one streamed terrain tile owns on the GPU. */
 export interface BuiltTile {
+  /** The world's tile this was built from; another under the same key is a different tile. */
+  source?: unknown;
   objects: THREE.Object3D[];
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];

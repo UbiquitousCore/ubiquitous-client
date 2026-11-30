@@ -46,7 +46,9 @@ import { buildWaterTile } from './WaterFactory';
 import { WaterRipples } from './WaterRipples';
 import { ObjectShadows, collectShadows } from './ObjectShadows';
 import type { GroundCacheEntry } from './ObjectShadows';
-import { TargetRing, placeRing } from './TargetRing';
+import { POP_MS, TargetRing, placeRing } from './TargetRing';
+import { QuestRings } from './QuestRings';
+import type { RingPlacement } from './TargetRing';
 import type { Relation } from './TargetRing';
 
 /**
@@ -112,6 +114,7 @@ import {
   VISIBILITY_RECHECK_DISTANCE,
 } from './drawBudget';
 import { disposeTile } from './tileCache';
+import { staleKeys } from './sceneDiff';
 import type { BuiltTile } from './tileCache';
 import {
   NAME_COLOURS,
@@ -552,6 +555,9 @@ export class Renderer {
   };
   private post: PostEffects | null = null;
   private targetRing: TargetRing | null = null;
+  private questRings: QuestRings | null = null;
+  /** The units that wear a quest ring this frame, the target aside. */
+  private questRingIds: readonly EntityId[] = [];
   /** A model, so it turns in three dimensions and needs no ground fitting. */
   private guideArrow: THREE.Object3D | null = null;
   private guideArrowLoading = false;
@@ -720,6 +726,8 @@ export class Renderer {
     this.scene.add(this.shadows.object);
     this.targetRing = new TargetRing();
     this.scene.add(this.targetRing.object);
+    this.questRings = new QuestRings();
+    this.scene.add(this.questRings.object);
 
     this.scene.add(this.entityGroup);
     this.stripes = new WeaponStripes({
@@ -898,6 +906,7 @@ export class Renderer {
     this.shadows?.clear();
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     if (this.guideArrow) this.guideArrow.visible = false;
     this.clearTargetLabel();
     this.lastPlayerPos = null;
@@ -961,13 +970,14 @@ export class Renderer {
 
   /** Bring the drawn ground in line with the world's, as a diff: re-meshing would stall every tile. */
   private syncTerrain(world: World): void {
-    const live = new Set<string>();
-    const missing: typeof world.terrain.tiles = [];
-    for (const tile of world.terrain.tiles) {
-      const key = `${tile.tile[0]},${tile.tile[1]}`;
-      live.add(key);
-      if (!this.builtTiles.has(key)) missing.push(tile);
+    const live = new Map<string, (typeof world.terrain.tiles)[number]>();
+    for (const tile of world.terrain.tiles) live.set(`${tile.tile[0]},${tile.tile[1]}`, tile);
+    for (const key of staleKeys(this.builtTiles, live, built => built.source)) {
+      this.terrainDisposalQueue.push(this.builtTiles.get(key)!);
+      this.builtTiles.delete(key);
     }
+    const missing: typeof world.terrain.tiles = [];
+    for (const [key, tile] of live) if (!this.builtTiles.has(key)) missing.push(tile);
 
     const buildBudget =
       this.pendingTextures >= ATTACH_THROTTLE_TEXTURES
@@ -991,6 +1001,7 @@ export class Renderer {
     for (let i = 0; i < Math.min(buildBudget, missing.length); i++) {
       const tile = missing[i]!;
       const built: BuiltTile = {
+        source: tile,
         objects: [],
         geometries: [],
         materials: [],
@@ -1014,12 +1025,6 @@ export class Renderer {
         built.water.push(water.material);
       }
       this.builtTiles.set(`${tile.tile[0]},${tile.tile[1]}`, built);
-    }
-
-    for (const [key, built] of this.builtTiles) {
-      if (live.has(key)) continue;
-      this.builtTiles.delete(key);
-      this.terrainDisposalQueue.push(built);
     }
   }
 
@@ -1171,7 +1176,7 @@ export class Renderer {
     const someGone = world.membership !== this.evictedMembership;
     for (const view of this.views.values()) {
       const entity = view.entity;
-      if (someGone && !world.entities.has(entity.id)) continue;
+      if (someGone && world.entities.get(entity.id) !== entity) continue;
       if (view.version !== entity.version) {
         this.visibilityDirty = true;
         applyTransform(view.object, entity);
@@ -1210,17 +1215,16 @@ export class Renderer {
     // Nothing can need evicting until something leaves the world.
     if (world.membership !== this.evictedMembership) {
       this.evictedMembership = world.membership;
-      for (const id of this.views.keys()) {
-        if (!world.entities.has(id)) {
-          this.visibilityDirty = true;
-          this.detach(id);
-        }
+      for (const id of staleKeys(this.views, world.entities, view => view.entity)) {
+        this.visibilityDirty = true;
+        this.detach(id);
       }
     }
 
     this.syncRipples(world);
     this.syncShadows(world);
     this.syncTargetRing(world);
+    this.syncQuestRings(world);
     this.syncIcons();
   }
 
@@ -1471,6 +1475,30 @@ export class Renderer {
     if (label) recolourNameLabel(label, playerNameColour(relation));
   }
 
+  /** Who wears the quest ring; the selected unit wears its selection ring instead. */
+  setQuestRings(ids: readonly EntityId[]): void {
+    this.questRingIds = ids;
+  }
+
+  private syncQuestRings(world: World): void {
+    if (!this.questRings) return;
+    const ground = {
+      groundPoint: (x: number, z: number, fromY: number) => world.groundPoint(x, z, fromY),
+      waterStateAt: (x: number, z: number, groundY: number) =>
+        world.terrain.waterStateAt(x, z, groundY),
+    };
+    const placements: RingPlacement[] = [];
+    for (const id of this.questRingIds) {
+      if (id === this.target?.id) continue;
+      const entity = world.entities.get(id);
+      const view = this.views.get(id);
+      if (!entity || !view) continue;
+      const placement = placeRing(ground, entity, view.shadowExtents, 'questUnit', POP_MS);
+      if (placement) placements.push(placement);
+    }
+    this.questRings.set(placements);
+  }
+
   private syncTargetRing(world: World): void {
     if (!this.targetRing) return;
     const target = this.target;
@@ -1525,7 +1553,10 @@ export class Renderer {
     }
     this.clearTargetLabel();
 
-    const height = view.bodyBounds ? view.bodyBounds.size.y : 0;
+    // Measured in the world; the plate wants the body's own units, as it is drawn scaled with it.
+    const height = view.bodyBounds
+      ? view.bodyBounds.size.y / Math.max(Math.abs(view.object.scale.y), 1e-4)
+      : 0;
     const sprite = unitNameLabel(name, subName, colour, namePlateHeight(view.object, height));
     this.entityGroup.add(sprite);
     sprite.matrixAutoUpdate = false;
@@ -4103,6 +4134,7 @@ export class Renderer {
     // Local ids stop meaning anything here.
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     this.clearTargetLabel();
     for (const id of [...this.views.keys()]) this.detach(id);
     this.entityGroup.clear();
@@ -4139,6 +4171,7 @@ export class Renderer {
     this.shadows?.clear();
     this.target = null;
     this.targetRing?.clear();
+    this.questRings?.clear();
     this.clearTargetLabel();
     this.lastPlayerPos = null;
     this.wasAtWaterline = false;
@@ -4190,6 +4223,8 @@ export class Renderer {
     this.clearTargetLabel();
     this.targetRing?.dispose();
     this.targetRing = null;
+    this.questRings?.dispose();
+    this.questRings = null;
     this.guideArrow?.removeFromParent();
     this.guideArrow = null;
     this.guideArrowLoading = false;

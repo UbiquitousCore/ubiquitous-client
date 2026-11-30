@@ -140,7 +140,7 @@ export const SCREEN_MEANINGS: Readonly<Record<string, ScreenMeaning>> = {
     },
     values: { account: 'inputAccount', password: 'inputPassword' },
     // The "i" is the build's information button, which is what opens the
-    // about page. Remembering keeps the account name, never the password.
+    // about page. Remembering keeps the account name and password.
     actions: { btnLogin: 'signIn', btnInformation: 'about', btnRemember: 'remember' },
     // 2.2.0 on carry no information button; their sign-in has no way to the about page.
     optional: ['btnInformation'],
@@ -451,8 +451,9 @@ export const SCREEN_MEANINGS: Readonly<Record<string, ScreenMeaning>> = {
       combat: 'animCombatTarget',
     },
     values: { level: 'btnTarget/targetLv' },
-    // The switch the movie stands beside the ring, worn for a creature.
-    pieces: { switch: { part: 'btnChangetarget' } },
+    // The switch the movie stands beside the ring, worn for a creature; the
+    // gargoyle curled round it, worn for a creature ranked above ordinary.
+    pieces: { switch: { part: 'btnChangetarget' }, elite: { part: 'elitemask' } },
     // The ring lit round a picked portrait.
     hidden: ['btnTarget/selected'],
   },

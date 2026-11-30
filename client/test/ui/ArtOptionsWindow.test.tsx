@@ -117,6 +117,7 @@ describe('ArtOptionsWindow', () => {
     const { container } = render(<ArtOptionsWindow onClose={() => {}} />);
     const extra = (what: string) =>
       container.querySelector<HTMLButtonElement>(`[data-extra-setting="${what}"]`);
+    const unstuck = extra('unstuck');
     const fog = extra('fog');
     const tone = extra('toneMapping');
     // A page with no slider to lay across the row steps the fog instead.
@@ -125,12 +126,56 @@ describe('ArtOptionsWindow', () => {
     // In order, one row-height apart, below the column's own last row.
     const topOf = (el: HTMLElement | null) => parseFloat(el?.style.top ?? 'NaN');
     const second = container.querySelector<HTMLButtonElement>('[aria-label="Sound effects"]');
-    expect(topOf(fog)).toBeGreaterThan(topOf(second));
-    expect(topOf(tone) - topOf(fog)).toBeCloseTo(topOf(fog) - topOf(second), 5);
+    expect(topOf(unstuck)).toBeGreaterThan(topOf(second));
+    expect(topOf(fog) - topOf(unstuck)).toBeCloseTo(topOf(unstuck) - topOf(second), 5);
+    expect(topOf(tone) - topOf(fog)).toBeCloseTo(topOf(unstuck) - topOf(second), 5);
     fog!.click();
     expect(options.value.fog).toBe(0);
     tone!.click();
     expect(options.value.toneMapping).toBe('aces');
+  });
+
+  it('asks to be unstuck from its row, and closes', () => {
+    const unstuck = vi.fn();
+    setSessionActions({ backToCharacterList: vi.fn(), backToMainMenu: vi.fn(), unstuck });
+    const rows = skin();
+    rows.edits = [
+      {
+        id: 30,
+        bounds: { x: 0, y: 0, w: 80, h: 16 },
+        varName: '',
+        sampleHtml: '',
+        sizePx: 12,
+        color: null,
+        face: null,
+      },
+    ];
+    rows.sprites[0]!.frames[0] = [
+      place(13, 0, 0, 'btnFirst'),
+      place(30, 60, 0, 'textFirst'),
+      place(13, 0, 30, 'btnSecond'),
+      place(30, 60, 30, 'textSecond'),
+    ];
+    uiSpec.value = {
+      screens: {
+        options: {
+          dialog: 'dlgPage',
+          frame: 'btnempty',
+          panels: { scroll: 'column', window: 'window' },
+          actions: { 'column/btnFirst': 'music', 'column/btnSecond': 'sound' },
+          values: { music: 'column/textFirst', sound: 'column/textSecond' },
+        },
+      },
+    };
+    setMovie({ skin: rows, art: new Map() });
+    const onClose = vi.fn();
+    const { container } = render(<ArtOptionsWindow onClose={onClose} />);
+    const row = container.querySelector<HTMLButtonElement>('[data-extra-setting="unstuck"]');
+    expect(row?.getAttribute('aria-label')).toBe('Unstuck (back to the graveyard)');
+
+    row!.click();
+    expect(unstuck).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('gives no extra row to a setting the column has a switch for', () => {
@@ -264,7 +309,7 @@ describe('ArtOptionsWindow', () => {
 
     it('goes back to the character list from its button, and closes', () => {
       const backToCharacterList = vi.fn();
-      setSessionActions({ backToCharacterList, backToMainMenu: vi.fn() });
+      setSessionActions({ backToCharacterList, backToMainMenu: vi.fn(), unstuck: vi.fn() });
       uiSpec.value = { screens: { options: spec } };
       setMovie({ skin: withMainPage(), art: new Map() });
       const onClose = vi.fn();
