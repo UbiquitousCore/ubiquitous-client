@@ -17,11 +17,14 @@ export function chooseBuild(wanted: string | null, cached: readonly AssetSource[
   if (cached.length === 0) return { kind: 'pick' };
 
   const offered = matching.length > 1 ? matching : cached;
+  const allOther = cached.every(build => build.version !== undefined && build.version !== wanted);
   return {
     kind: 'choose',
-    prompt: wanted && matching.length === 0
-      ? `This server plays game version ${wanted}, and none of your saved game files is that version.`
-      : 'Game data:',
+    prompt: !wanted || matching.length > 0
+      ? 'Game data:'
+      : allOther
+        ? `This server plays game version ${wanted}, and none of your saved game files is that version.`
+        : `This server plays game version ${wanted}. Which of these is it?`,
     options: [
       ...offered.map(build => ({
         id: build.id,

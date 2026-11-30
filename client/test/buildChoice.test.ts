@@ -21,6 +21,14 @@ describe('chooseBuild', () => {
     expect(choice.options[0].label).toContain('not 2.2.0');
   });
 
+  it('asks which saved build it is when a build does not say its version', () => {
+    const choice = chooseBuild('4.2.21', [old, nameless]);
+    expect(choice.kind).toBe('choose');
+    if (choice.kind !== 'choose') return;
+    expect(choice.prompt).toBe('This server plays game version 4.2.21. Which of these is it?');
+    expect(choice.options.find(option => option.id === nameless.id)?.label).toBe('mine');
+  });
+
   it('asks for a file when nothing is saved', () => {
     expect(chooseBuild('4.2.21', [])).toEqual({ kind: 'pick' });
   });

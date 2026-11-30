@@ -28,8 +28,12 @@ covers phones and other computers.
 ## Supported versions
 
 Built for the **1.1.4** `.ipa`; its character and inventory screens match it.
-**2.2.0** reads too. Other versions may work but are untested and may show
-missing or wrong data. Details: [docs/BUILDS.md](docs/BUILDS.md).
+
+**Other versions are experimental.** The client recognises other versions' game
+files and reads them (**2.2.0** and **4.2.21** have been tried), and asks the
+server which version it plays so you choose the matching file. Everything was
+written against 1.1.4, so other versions may show missing or wrong data; this
+is a baseline for others to build on. Details: [docs/BUILDS.md](docs/BUILDS.md).
 
 ## Work on it
 
