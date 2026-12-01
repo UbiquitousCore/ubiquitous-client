@@ -64,6 +64,7 @@ export class Input {
   private dragY = 0;
   private wheel = 0;
   private jumpPressed = false;
+  private jumpHeld = false;
   private deselectPressed = false;
   private dragging = false;
   /** The bindings in force, as per-key maps. Jump and the casts fire once on press. */
@@ -147,6 +148,11 @@ export class Input {
     this.jumpPressed = true;
   }
 
+  /** The on-screen jump button held down rises, as the swim-up key held does. */
+  holdJump(held: boolean): void {
+    this.jumpHeld = held;
+  }
+
   /** Read and clear the accumulated deltas. Call once per frame. */
   sample(): InputState {
     // Additive to the keyboard, not a replacement for it: a direction is
@@ -164,7 +170,7 @@ export class Input {
       right: this.isDown('right') || stick.x > JOYSTICK_DEADZONE,
       jump: this.jumpPressed,
       deselect: this.deselectPressed,
-      ascend: this.isDown('ascend'),
+      ascend: this.isDown('ascend') || this.jumpHeld,
       descend: this.isDown('descend'),
       dragX: this.dragX,
       dragY: this.dragY,

@@ -31,6 +31,7 @@ import { logger, setLogLevel } from '../core/log';
 import { ProviderNotReadyError } from '../core/errors';
 import type { ClientConfig } from '../core/config';
 import type { FileConfig } from '../core/FileConfig';
+import type { AssetSource } from '../assets/AssetProvider';
 import { ResourceSystem } from '../assets/ResourceSystem';
 import { WorkerAssetProvider } from '../assets/providers/WorkerAssetProvider';
 import { clearAllPacks, storageEstimate, whyNoStorage } from '../assets/vfs/PackStore';
@@ -60,7 +61,7 @@ import type { Locomotion } from '../gameplay/PlayerMovement';
 import { HeroDeath } from '../gameplay/heroDeath';
 import { CastFacing } from '../gameplay/castFacing';
 import { TravelNetwork } from '../gameplay/TravelNetwork';
-import type { ConnectionEvents, HeldAura } from '../net/GameConnection';
+import type { ConnectionEvents, HeldAura, QuestRecord } from '../net/GameConnection';
 import {
   approachActionNow,
   beginApproach,
@@ -125,6 +126,9 @@ import { topZoneForSubArea } from './helpers/map/travelZone';
 import { selectViewZone } from './helpers/map/viewZone';
 import { worldEntryPlan } from './helpers/world/worldEntryPlan';
 import { AccountSession } from './features/frontEnd/AccountSession';
+import { buildDifferenceLine } from './features/frontEnd/buildDifference';
+import { chooseBuild, PICK, pickPrompt, wrongVersionLine } from './features/frontEnd/buildChoice';
+import { describeServer } from '../net/describeServer';
 import { loadSpellBook } from './helpers/spell/loadSpellBook';
 import { moneyChange } from './helpers/hud/moneyChange';
 import { creatureNameLookups, type NameLookup } from './helpers/hud/creatureNameLookups';
@@ -173,7 +177,13 @@ import { WebSocketConnection } from '../net/WebSocketConnection';
 import { BootScreen, Hud } from '../ui/Hud';
 import { setCharacters, setOutfit, setStage, say } from '../ui/frontend/frontEndStore';
 import { SelectionScene } from '../renderer/SelectionScene';
-import { mountGameHud, setCastCallback, setHeadshotSource, setJumpCallback } from '../ui/GameHud';
+import {
+  mountGameHud,
+  setCastCallback,
+  setHeadshotSource,
+  setJumpCallback,
+  setJumpHoldCallback,
+} from '../ui/GameHud';
 import { setSessionActions } from '../ui/sessionStore';
 import { setBodyStageSource } from '../ui/components/BodyStage';
 import {
@@ -279,7 +289,9 @@ import {
   setQuestReader,
   trackedQuest,
   questConversation,
+  questLog,
 } from '../ui/questStore';
+import { wantedCreatures, wearsQuestRing } from '../gameplay/questRings';
 import { classWord } from '../ui/npcGossip';
 import {
   isGhosted,
@@ -663,6 +675,7 @@ export class Game {
 
   /** The one predicate; a transport that skips the login screen must still report position. */
   private readonly online: boolean;
+  private readonly serverUrl: string | null;
   /** The ground the screens before the world stand on. */
   private readonly ground: GroundStage;
   private spawn: { mapId: number; position: [number, number, number] } | null = null;
@@ -703,6 +716,7 @@ export class Game {
     this.art = new UiArt(this.resources);
 
     this.online = fileConfig.server !== null;
+    this.serverUrl = fileConfig.server;
     this.world = new World(
       this.resources,
       {},
@@ -722,7 +736,10 @@ export class Game {
       this.renderer,
       this.resources,
       id => this.wireIdFor(id),
-      (_networkId, equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      {
+        isSelf: networkId => this.whoIs.isSelf(networkId),
+        dress: (equipment, weapons) => this.changePlayerEquipment(equipment, weapons),
+      },
     );
     this.pets = new PetFollowers(this.world, this.bodies, networkId => {
       if (this.whoIs.isSelf(networkId)) return this.world.player ?? undefined;
@@ -904,6 +921,7 @@ export class Game {
         ? () => this.dismount()
         : null;
     setJumpCallback(() => this.input.requestJump());
+    setJumpHoldCallback(held => this.input.holdJump(held));
     // Saved locally first, then sent; offline the change lasts as long as the tab.
     setActionSlotSink(record => this.connection.sendActionSlot(record));
     // `ui/` never reaches the connection itself; it asks through these.
@@ -1467,22 +1485,29 @@ export class Game {
       await this.boot.choose(why, [{ id: 'continue', label: 'Continue anyway' }]);
     }
 
+    // Asked first, so the build mounted is the one the server plays.
+    let wanted: string | null = null;
+    if (this.serverUrl !== null) {
+      this.boot.show('Asking the server which game version it plays...');
+      wanted = await describeServer(this.serverUrl);
+      if (wanted) log.info(`the server plays game version ${wanted}`);
+    }
+
     const cached = await this.local.cachedBuilds();
+    const choice = chooseBuild(wanted, cached);
     let sourceId: string;
-    if (cached.length === 1) {
-      this.boot.show(`Using ${cached[0].label}...`);
-      sourceId = cached[0].id;
-    } else if (cached.length > 1) {
-      sourceId = await this.boot.choose('Game data:', [
-        ...cached,
-        { id: 'pick', label: 'Choose a different file...' },
-      ]);
+    if (choice.kind === 'use') {
+      const build = cached.find(one => one.id === choice.id);
+      this.boot.show(`Using ${build?.label ?? choice.id}...`);
+      sourceId = choice.id;
+    } else if (choice.kind === 'choose') {
+      sourceId = await this.boot.choose(choice.prompt, choice.options);
     } else {
-      sourceId = 'pick';
+      sourceId = PICK;
     }
 
     // A cached build missing `tables.bin` is the one reason left to ask for the file.
-    if (sourceId !== 'pick') {
+    if (sourceId !== PICK) {
       try {
         this.boot.show('Mounting...');
         await this.local.useSource(sourceId);
@@ -1490,7 +1515,7 @@ export class Game {
       } catch (err) {
         log.warn(`cached build unusable: ${String(err)}`);
         this.boot.show(`${(err as Error).message}`);
-        sourceId = 'pick';
+        sourceId = PICK;
       }
     }
 
@@ -1526,9 +1551,19 @@ export class Game {
       return;
     }
 
-    const files = await this.boot.pickFile('Choose your Order & Chaos .ipa', pickIpa, {
-      versions: true,
-    });
+    let offered: AssetSource;
+    for (;;) {
+      const files = await this.boot.pickFile(pickPrompt(wanted), pickIpa, { versions: true });
+      offered = await this.local.offer(files);
+      const mismatch = wrongVersionLine(wanted, offered.version);
+      if (!mismatch) break;
+      log.warn(mismatch);
+      const next = await this.boot.choose(mismatch, [
+        { id: 'again', label: `Choose a ${wanted} file...` },
+        { id: 'continue', label: 'Continue anyway' },
+      ]);
+      if (next === 'continue') break;
+    }
 
     // Packs left by an earlier file, or a half-finished extraction, would
     // otherwise fill the quota the new extraction needs; on a phone that ends
@@ -1537,7 +1572,7 @@ export class Game {
     this.boot.show('Clearing previous game files...');
     await clearAllPacks();
     this.boot.show('Mounting...');
-    await this.local.useSource((await this.local.offer(files)).id);
+    await this.local.useSource(offered.id);
   }
 
   /**
@@ -1550,9 +1585,16 @@ export class Game {
       return;
     }
 
-    const account = new AccountSession(this.connection, LIST_PATIENCE, () => {
-      log.warn('the server sent no fresh character list; carrying on with the last one');
-    });
+    // A game file whose tables cannot be listed still signs in, uncompared.
+    const tables = await this.resources.tableShapes().catch(() => []);
+    const account = new AccountSession(
+      this.connection,
+      LIST_PATIENCE,
+      () => {
+        log.warn('the server sent no fresh character list; carrying on with the last one');
+      },
+      tables,
+    );
 
     this.boot.show('Connecting...');
     await this.connection.connect({
@@ -1563,9 +1605,15 @@ export class Game {
         say(`Disconnected: ${reason}`);
         account.disconnected(reason);
       },
-      onLoginResult: (ok, code, reason, isAdmin) => {
+      onLoginResult: (ok, code, reason, isAdmin, build) => {
         account.loginAnswered(ok, code, reason, isAdmin);
         if (ok) this.showAdminPanel(isAdmin === true);
+        const differs =
+          ok && buildDifferenceLine(build?.gameVersion ?? null, build?.differingTables ?? []);
+        if (differs) {
+          log.warn(differs);
+          say(differs);
+        }
       },
       onAdminInvincible: on => void this.admin?.then(panel => panel.showInvincible(on)),
       onLoggedOut: () => {
@@ -2453,6 +2501,7 @@ export class Game {
       if (this.questMarks.waiting) this.questMarks.settle();
       expireQuestMessages();
       this.syncTargetRing();
+      this.syncQuestRings();
       this.syncGuideArrow();
       this.lootAuras.sync();
       mark = performance.now();
@@ -2620,6 +2669,18 @@ export class Game {
   /** `fly` is this client's own and goes out as ordinary movement. */
   private movementState(): EntityMovementState {
     return movementStateForPosture(this.posture(), this.movement.moving, this.movement.direction);
+  }
+
+  /** Rebuilt only when the log is replaced, which every quest change does. */
+  private wanted = { log: [] as readonly QuestRecord[], creatures: new Set<number>() as ReadonlySet<number> };
+
+  private syncQuestRings(): void {
+    if (this.wanted.log !== questLog.value)
+      this.wanted = { log: questLog.value, creatures: wantedCreatures(questLog.value) };
+    const wanted = this.wanted.creatures;
+    const ids = [];
+    for (const unit of this.world.movers) if (wearsQuestRing(unit, wanted)) ids.push(unit.id);
+    this.renderer.setQuestRings(ids);
   }
 
   private syncGuideArrow(): void {

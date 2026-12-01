@@ -13,6 +13,8 @@ export interface Envelope {
 export const OUTBOUND = {
   /** A sign of life, so a quiet connection is not taken for a dead one. */
   ping: 'session.ping',
+  /** Answered before signing in: which game version the server plays. */
+  describe: 'session.describe',
   login: 'account.login',
   logout: 'account.logout',
   listCharacters: 'characters.list',
@@ -157,6 +159,7 @@ export const OUTBOUND = {
 /** Server to client. */
 export const INBOUND = {
   pong: 'session.pong',
+  described: 'session.described',
   loginResult: 'account.loginResult',
   loggedOut: 'account.loggedOut',
   adminInvincible: 'admin.invincible',

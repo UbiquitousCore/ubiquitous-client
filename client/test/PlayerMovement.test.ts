@@ -5,6 +5,8 @@ import {
   SLIDE_START_NORMAL_Y,
   SLIDE_STOP_NORMAL_Y,
   nextSlide,
+  pitchTilt,
+  SWIM_PITCH_RATE,
 } from '../src/gameplay/PlayerMovement';
 import { SWIM_DEPTH } from '../src/world/Terrain';
 import type { InputState } from '../src/gameplay/Input';
@@ -61,8 +63,15 @@ const RIG = {
   zoom: () => {},
   forward: () => ({ x: 0, y: -1 }),
   right: () => ({ x: 1, y: 0 }),
+  // Within the band that holds height, so flying forward stays level.
+  elevation: () => 0.3,
   target: { set: () => {} },
 } as never;
+
+/** The test camera, raised or lowered: 0 looks level, larger looks down. */
+function rigAt(elevation: number) {
+  return { ...(RIG as object), elevation: () => elevation } as never;
+}
 
 describe('PlayerMovement.easeTowards', () => {
   it('uses the target world position, caps a turn, and leaves a coincident target alone', () => {
@@ -179,6 +188,39 @@ describe('PlayerMovement fly', () => {
     movement.update(idleInput({ ascend: true }), 1);
 
     expect(player.position[1]).toBeCloseTo(7);
+  });
+
+  it('climbs flying forward with the camera looking up, as a swimmer does', () => {
+    const { world, player } = flatWorld([0, 0, 0]);
+    const movement = new PlayerMovement(world, rigAt(0));
+    movement.setFlying(true);
+    movement.setSpeed(10);
+
+    movement.update(idleInput({ forward: true }), 1);
+
+    expect(player.position[1]).toBeCloseTo(-pitchTilt(0) * SWIM_PITCH_RATE * 10);
+    expect(player.position[1]).toBeGreaterThan(0);
+  });
+
+  it('dives flying forward with the camera looking down', () => {
+    const { world, player } = flatWorld([0, 0, 0]);
+    const movement = new PlayerMovement(world, rigAt(1.25));
+    movement.setFlying(true);
+    movement.setSpeed(10);
+
+    movement.update(idleInput({ forward: true }), 1);
+
+    expect(player.position[1]).toBeLessThan(0);
+  });
+
+  it('holds its height backing up, whatever the camera does', () => {
+    const { world, player } = flatWorld([0, 0, 0]);
+    const movement = new PlayerMovement(world, rigAt(0));
+    movement.setFlying(true);
+
+    movement.update(idleInput({ back: true }), 1);
+
+    expect(player.position[1]).toBeCloseTo(0);
   });
 
   it('follows a speed changed while already flying', () => {

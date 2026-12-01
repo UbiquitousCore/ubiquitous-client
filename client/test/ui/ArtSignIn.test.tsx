@@ -12,7 +12,10 @@ vi.mock('../../src/ui/art/pieceCanvas', () => ({
 }));
 
 import { ArtSignIn } from '../../src/ui/frontend/ArtSignIn';
-import { REMEMBERED_ACCOUNT_KEY } from '../../src/ui/frontend/rememberedAccount';
+import {
+  REMEMBERED_ACCOUNT_KEY,
+  REMEMBERED_PASSWORD_KEY,
+} from '../../src/ui/frontend/rememberedAccount';
 import { notice, setFrontEndActions } from '../../src/ui/frontend/frontEndStore';
 import type { FrontEndActions } from '../../src/ui/frontend/frontEndStore';
 import { setMovie } from '../../src/ui/art/pieceStore';
@@ -119,35 +122,50 @@ describe('signing in on the build’s panel', () => {
   });
 });
 
-describe('remembering the account', () => {
-  it('keeps the account name, and never the password, when asked to', () => {
+describe('remembering the sign-in', () => {
+  it('keeps the account name and password when asked to', () => {
     const view = open();
     fireEvent.click(view.getByLabelText('Remember me'));
     view.type('Account', 'Ayla');
     view.type('Password', 'secret');
     view.signIn();
     expect(localStorage.getItem(REMEMBERED_ACCOUNT_KEY)).toBe('Ayla');
-    expect(JSON.stringify({ ...localStorage })).not.toContain('secret');
+    expect(localStorage.getItem(REMEMBERED_PASSWORD_KEY)).toBe('secret');
   });
 
-  it('fills the remembered name in next time, with remembering still on', () => {
+  it('fills both in next time, with remembering still on, and signs straight in with them', () => {
+    localStorage.setItem(REMEMBERED_ACCOUNT_KEY, 'Ayla');
+    localStorage.setItem(REMEMBERED_PASSWORD_KEY, 'secret');
+    const view = open();
+    expect((view.getByLabelText('Account') as HTMLInputElement).value).toBe('Ayla');
+    expect((view.getByLabelText('Password') as HTMLInputElement).value).toBe('secret');
+    expect(view.getByLabelText('Remember me').getAttribute('aria-pressed')).toBe('true');
+    view.signIn();
+    expect(signIn).toHaveBeenCalledWith('Ayla', 'secret');
+  });
+
+  it('fills in a name kept without a password, leaving the password to type', () => {
     localStorage.setItem(REMEMBERED_ACCOUNT_KEY, 'Ayla');
     const view = open();
     expect((view.getByLabelText('Account') as HTMLInputElement).value).toBe('Ayla');
-    expect(view.getByLabelText('Remember me').getAttribute('aria-pressed')).toBe('true');
+    expect((view.getByLabelText('Password') as HTMLInputElement).value).toBe('');
   });
 
   it('keeps nothing when not asked to', () => {
     const view = open();
     view.type('Account', 'Ayla');
+    view.type('Password', 'secret');
     view.signIn();
     expect(localStorage.getItem(REMEMBERED_ACCOUNT_KEY)).toBeNull();
+    expect(localStorage.getItem(REMEMBERED_PASSWORD_KEY)).toBeNull();
   });
 
-  it('forgets the name the moment remembering is turned off', () => {
+  it('forgets both the moment remembering is turned off', () => {
     localStorage.setItem(REMEMBERED_ACCOUNT_KEY, 'Ayla');
+    localStorage.setItem(REMEMBERED_PASSWORD_KEY, 'secret');
     const view = open();
     fireEvent.click(view.getByLabelText('Remember me'));
     expect(localStorage.getItem(REMEMBERED_ACCOUNT_KEY)).toBeNull();
+    expect(localStorage.getItem(REMEMBERED_PASSWORD_KEY)).toBeNull();
   });
 });

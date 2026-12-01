@@ -24,6 +24,7 @@ import {
   setStage,
   startDraft,
 } from './frontEndStore';
+import { lockedCharacterLine } from './lockedCharacter';
 
 export const CHARACTERS_SCREEN = 'characters';
 
@@ -165,7 +166,11 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
       <WornSays
         worn={worn}
         part={worn.fieldOf(worn.find(spec.values?.level))}
-        text={standing ? String(standing.level) : undefined}
+        text={
+          standing
+            ? (lockedCharacterLine(standing.needsGameVersion) ?? String(standing.level))
+            : undefined
+        }
         tone={LIGHT}
       />
 
@@ -173,7 +178,7 @@ function Worn({ spec }: { spec: ScreenSpec }): JSX.Element | null {
         worn={worn}
         part={worn.find(on('enter'))}
         label="Enter the world"
-        disabled={working || standing === null}
+        disabled={working || standing === null || standing.needsGameVersion !== undefined}
         onHold={hold(on('enter'))}
         onPress={() => standing && void frontEndActions().choose(standing.name)}
       />

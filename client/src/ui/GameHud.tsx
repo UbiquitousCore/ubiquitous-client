@@ -119,6 +119,16 @@ export function setJumpCallback(handler: JumpCallback): void {
   jumpHandler = handler;
 }
 
+/** Callback for the jump button being held down or let go. */
+export type JumpHoldCallback = (held: boolean) => void;
+
+let jumpHoldHandler: JumpHoldCallback = () => {};
+
+/** Install the jump-hold callback from Game.ts. */
+export function setJumpHoldCallback(handler: JumpHoldCallback): void {
+  jumpHoldHandler = handler;
+}
+
 /** Shared bottom-row classes; each row states only its distance from the edge. */
 const BOTTOM_ROW = 'fixed left-1/2 z-hud-bar -translate-x-1/2';
 
@@ -359,7 +369,7 @@ export function GameHud(): JSX.Element {
         castingSpellId={currentCasting?.spellId ?? null}
         onCast={handleCast}
       />
-      <ArtJumpButton onJump={() => jumpHandler()} />
+      <ArtJumpButton onJump={() => jumpHandler()} onHold={held => jumpHoldHandler(held)} />
 
       {/* Self-driving: paints from its signal, not via HUD re-renders. */}
       <DamageNumbers />

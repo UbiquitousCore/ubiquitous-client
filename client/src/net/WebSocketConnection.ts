@@ -48,6 +48,7 @@ import type {
   SocialListMember,
   StorageArea,
   StorageSlot,
+  SentTable,
 } from './GameConnection';
 import {
   INBOUND,
@@ -188,6 +189,9 @@ function questObjectives(value: unknown): QuestObjective[] | undefined {
       objectiveItemCount: count('objectiveItemCount'),
       goalCount: count('goalCount'),
       objectiveStringId: count('objectiveStringId'),
+      ...(typeof row.objectiveCreature === 'number'
+        ? { objectiveCreature: row.objectiveCreature }
+        : {}),
     };
   });
 }
@@ -627,8 +631,11 @@ export class WebSocketConnection implements GameConnection {
     socket.close();
   }
 
-  login(userId: string, passHash: string): void {
-    this.send(OUTBOUND.login, { userId, passHash });
+  login(userId: string, passHash: string, tables: readonly SentTable[] = []): void {
+    this.send(
+      OUTBOUND.login,
+      tables.length > 0 ? { userId, passHash, tables } : { userId, passHash },
+    );
   }
 
   logout(): void {
@@ -1272,6 +1279,12 @@ export class WebSocketConnection implements GameConnection {
           readNumber(payload, 'code', type),
           typeof payload.reason === 'string' ? payload.reason : undefined,
           payload.isAdmin === true,
+          {
+            gameVersion: typeof payload.gameVersion === 'string' ? payload.gameVersion : null,
+            differingTables: Array.isArray(payload.differingTables)
+              ? payload.differingTables.filter((name): name is string => typeof name === 'string')
+              : [],
+          },
         );
         return;
 
@@ -2360,6 +2373,7 @@ export class WebSocketConnection implements GameConnection {
       ...(payload.offersQuests === true ? { offersQuests: true } : {}),
       ...(typeof payload.faction === 'number' ? { faction: payload.faction } : {}),
       ...(payload.neverFightsBack === true ? { neverFightsBack: true } : {}),
+      ...(typeof payload.rank === 'string' ? { rank: payload.rank } : {}),
       ...(Array.isArray(payload.auras) && payload.auras.length > 0
         ? { auras: this.heldAuras(payload.auras, type) }
         : {}),
@@ -2522,6 +2536,9 @@ function readCharacters(payload: Record<string, unknown>, type: string): Charact
       level: optionalNumber(character, 'level', 1),
       xp: optionalNumber(character, 'xp', 0),
       xpToLevel: optionalNumber(character, 'xpToLevel', 0),
+      ...(typeof character.needsGameVersion === 'string'
+        ? { needsGameVersion: character.needsGameVersion }
+        : {}),
       gender: optionalNumber(character, 'gender', 0),
       race: optionalNumber(character, 'race', 0),
       class: optionalNumber(character, 'class', 0),

@@ -208,7 +208,8 @@ export class TileStreamer {
         log.once('warn', `tile:${mapId}:${key}`, `tile ${key}: ${String(err)}`);
       })
       .finally(() => {
-        this.inFlight.delete(key);
+        // The same key may be in flight again for the map loaded since.
+        if (this.inFlight.get(key) === work) this.inFlight.delete(key);
       });
     this.inFlight.set(key, work);
   }

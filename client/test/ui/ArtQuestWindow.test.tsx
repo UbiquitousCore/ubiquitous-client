@@ -190,15 +190,9 @@ describe('ArtQuestWindow', () => {
     expect(onPick).toHaveBeenCalledWith(1);
   });
 
-  it("rings the picked reward with the choice group's own glow, and moves it to the next one picked", () => {
+  it('lights only the picked reward, round its own slot, and moves the light to the next one picked', () => {
     uiSpec.value = spec;
-    const glowing = skin();
-    glowing.sprites = glowing.sprites.map(sprite =>
-      sprite.id === 41
-        ? { ...sprite, frames: [[...sprite.frames[0]!, place(11, 0, 20, 'bluehot')]] }
-        : sprite,
-    );
-    setMovie({ skin: glowing, art: new Map() });
+    setMovie({ skin: skin(), art: new Map() });
     setItemName(101, 'Golden Hood');
     setItemName(102, 'Leather Cap');
     const { getByRole } = render(
@@ -210,10 +204,13 @@ describe('ArtQuestWindow', () => {
     );
     const first = getByRole('button', { name: 'Golden Hood' });
     const second = getByRole('button', { name: 'Leather Cap' });
-    const pictures = (slot: HTMLElement): number => slot.querySelectorAll('img').length;
-    expect(pictures(first)).toBe(pictures(second) + 1);
+    // Nothing is drawn outside the slot: the light is the slot's own.
+    expect(first.querySelectorAll('img').length).toBe(second.querySelectorAll('img').length);
+    expect(first.className).toContain('shadow-selected');
+    expect(second.className).not.toContain('shadow-selected');
     fireEvent.click(second);
-    expect(pictures(second)).toBe(pictures(first) + 1);
+    expect(second.className).toContain('shadow-selected');
+    expect(first.className).not.toContain('shadow-selected');
   });
 
   it('writes the title across the band at the top, not below it', () => {

@@ -75,6 +75,8 @@ export interface Entity {
   companion?: boolean;
   /** A training dummy: blows never make it hostile. */
   networkNeverFightsBack?: boolean;
+  /** A creature ranked above ordinary, as the server names it. */
+  networkRank?: string;
   networkInCombat?: boolean;
   networkStealthed?: boolean;
   networkStunned?: boolean;
